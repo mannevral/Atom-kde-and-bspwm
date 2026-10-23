@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="210" viewBox="0 0 1200 210" role="img" aria-labelledby="title desc">
+<title id="title">Atom</title><desc id="desc">Lava between terminals.</desc>
+<rect width="1200" height="210" rx="20" fill="#192c2d"/>
+<g fill="#a9c8ba" opacity=".28"><path d="M104 92h12v12h-12zm16-16h12v12h-12zm0 32h12v12h-12zm16-48h12v12h-12zm0 64h12v12h-12zm16-48h12v12h-12zm0 32h12v12h-12zm16-16h12v12h-12z"/><path transform="translate(916 0)" d="M104 92h12v12h-12zm16-16h12v12h-12zm0 32h12v12h-12zm16-48h12v12h-12zm0 64h12v12h-12zm16-48h12v12h-12zm0 32h12v12h-12zm16-16h12v12h-12z"/></g>
+<text x="600" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="76" font-weight="700" letter-spacing="14" fill="#edf0f6">ATOM</text>
+<text x="600" y="153" text-anchor="middle" font-family="ui-monospace,monospace" font-size="16" letter-spacing="3" fill="#a9c8ba">LAVA BETWEEN TERMINALS</text>
+</svg>
