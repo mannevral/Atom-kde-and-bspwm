@@ -56,7 +56,7 @@ match the running compositor.
 On Arch Linux, install the dependencies first:
 
 ```sh
-sudo pacman -S --needed hyprland quickshell python gcc pkgconf json-c
+sudo pacman -S --needed git hyprland quickshell python gcc pkgconf json-c
 ```
 
 Clone and install the command for your user — the installer itself needs no `sudo`:
@@ -141,3 +141,5 @@ leaves terminal input in an unusual state, run `reset`.
 
 Inspired by [lavat](https://github.com/AngelJumbo/lavat). Built with Python, C++,
 and Quickshell. [MIT](LICENSE).
+
+For the source layout and local checks, see [CONTRIBUTING.md](CONTRIBUTING.md).

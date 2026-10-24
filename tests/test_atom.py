@@ -156,9 +156,14 @@ class AtomProtocolTests(unittest.TestCase):
 
                 worker = threading.Thread(target=respond)
                 worker.start()
-                with patch.dict(
-                    os.environ, XDG_RUNTIME_DIR=temp, HYPRLAND_INSTANCE_SIGNATURE="test"
-                ), patch("subprocess.run") as run:
+                with (
+                    patch.dict(
+                        os.environ,
+                        XDG_RUNTIME_DIR=temp,
+                        HYPRLAND_INSTANCE_SIGNATURE="test",
+                    ),
+                    patch("subprocess.run") as run,
+                ):
                     actual = hypr_json("clients")
                     run.assert_not_called()
                 worker.join(timeout=1)
@@ -176,9 +181,10 @@ class AtomProtocolTests(unittest.TestCase):
         self.assertEqual(color_value("зелёный"), color_value("green"))
         from atom_runtime.atom import main
 
-        with patch("sys.argv", ["atom", "-c", "синий"]), patch(
-            "atom_runtime.atom.client", return_value=0
-        ) as client:
+        with (
+            patch("sys.argv", ["atom", "-c", "синий"]),
+            patch("atom_runtime.atom.client", return_value=0) as client,
+        ):
             self.assertEqual(main(), 0)
             client.assert_called_once_with("#0000ff")
         for value in ("redd", "#12345678", "#gg0011"):

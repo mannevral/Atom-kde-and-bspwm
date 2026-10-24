@@ -40,7 +40,12 @@ def hypr_json(command):
         chunks = []
         while chunk := connection.recv(65536):
             chunks.append(chunk)
-    return json.loads(b"".join(chunks))
+    try:
+        return json.loads(b"".join(chunks))
+    except json.JSONDecodeError as error:
+        raise RuntimeError(
+            f"Hyprland returned an invalid JSON reply for {command}"
+        ) from error
 
 
 def color_path(folder, token):

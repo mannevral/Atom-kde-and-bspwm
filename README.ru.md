@@ -56,7 +56,7 @@ Quickshell **0.3.2**, Python **3.10+**, компилятор с C++26, `pkg-conf
 На Arch Linux сначала установи зависимости:
 
 ```sh
-sudo pacman -S --needed hyprland quickshell python gcc pkgconf json-c
+sudo pacman -S --needed git hyprland quickshell python gcc pkgconf json-c
 ```
 
 Склонируй проект и установи команду для своего пользователя — сам установщик
@@ -143,3 +143,5 @@ Hyprland. В плиточном режиме соседние окна могу�
 
 Вдохновлён [lavat](https://github.com/AngelJumbo/lavat). Написан на Python и C++,
 использует Quickshell. [Лицензия MIT](LICENSE).
+
+Структура исходников и команды проверок — в [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -303,12 +303,6 @@ def main():
         action="store_true",
         help="собрать GPU-рендер без загрузки в Hyprland",
     )
-    # Previous launch commands remain valid; all select the single lava design.
-    parser.add_argument(
-        "--style",
-        choices=("lava", "lavat", "living", "mercury", "aurora", "plasma"),
-        help=argparse.SUPPRESS,
-    )
     parser.add_argument(
         "-c",
         "--color",
