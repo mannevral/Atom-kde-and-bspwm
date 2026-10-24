@@ -16,19 +16,29 @@ ShellRoot {
     readonly property color background: Session.background
     readonly property color foreground: Session.foreground
     function publish(): void {
-        if (!Session.loaded) return;
-        visualFile.setText(JSON.stringify({epochMs: root.epochMs, reduced: root.reduced,
-            palette: {background: String(root.background), accent: String(root.accent),
-                      cool: String(root.cool), secondary: String(root.secondary), foreground: String(root.foreground)}}));
+        visualFile.setText(JSON.stringify({
+            epochMs: root.epochMs,
+            reduced: root.reduced,
+            palette: {
+                background: String(root.background),
+                accent: String(root.accent),
+                cool: String(root.cool),
+                secondary: String(root.secondary),
+                foreground: String(root.foreground)
+            }
+        }));
     }
-    FileView { id: visualFile; path: root.runtime + "/visual.json"; printErrors: false }
-    onAccentChanged: publish()
-    onCoolChanged: publish()
-    onSecondaryChanged: publish()
-    onBackgroundChanged: publish()
-    onForegroundChanged: publish()
-    onReducedChanged: publish()
-    Connections { target: Session; function onLoadedChanged(): void { root.publish(); } }
+    FileView {
+        id: visualFile
+        path: root.runtime + "/visual.json"
+        printErrors: false
+    }
+    onAccentChanged: Qt.callLater(root.publish)
+    onCoolChanged: Qt.callLater(root.publish)
+    onSecondaryChanged: Qt.callLater(root.publish)
+    onBackgroundChanged: Qt.callLater(root.publish)
+    onForegroundChanged: Qt.callLater(root.publish)
+    onReducedChanged: Qt.callLater(root.publish)
     Component.onCompleted: publish()
     Process {
         command: [Quickshell.env("ATOM_PYTHON"), Quickshell.env("ATOM_COMMAND"), "--watch"]
