@@ -43,15 +43,18 @@ def build(version):
     definitions = dict(
         re.findall(r'^#define\s+(\w+)\s+"([^"]*)"', header.read_text(), re.M)
     )
-    abi = definitions["GIT_COMMIT_HASH"]
-    for role, key in (
-        ("aq", "AQUAMARINE"),
-        ("hu", "HYPRUTILS"),
-        ("hg", "HYPRGRAPHICS"),
-        ("hc", "HYPRCURSOR"),
-        ("hlg", "HYPRLANG"),
-    ):
-        abi += "_" + role + "_" + definitions[key + "_VERSION"].rsplit(".", 1)[0]
+    try:
+        abi = definitions["GIT_COMMIT_HASH"]
+        for role, key in (
+            ("aq", "AQUAMARINE"),
+            ("hu", "HYPRUTILS"),
+            ("hg", "HYPRGRAPHICS"),
+            ("hc", "HYPRCURSOR"),
+            ("hlg", "HYPRLANG"),
+        ):
+            abi += "_" + role + "_" + definitions[key + "_VERSION"].rsplit(".", 1)[0]
+    except KeyError as error:
+        raise RuntimeError(f"Incomplete Hyprland version header: {header}") from error
     if abi != version.get("abiHash"):
         raise RuntimeError(
             "заголовки Hyprland не совпадают с работающим композитором; перезапусти сессию после обновления"
@@ -62,6 +65,7 @@ def build(version):
         ROOT / "atom/compositor-shader.hpp",
         ROOT / "atom/interaction.hpp",
         ROOT / "atom/lava.hpp",
+        ROOT / "atom/state.hpp",
     ]
     digest = hashlib.sha256(
         (abi + run(compiler, "--version") + repr(flags + libs)).encode()
