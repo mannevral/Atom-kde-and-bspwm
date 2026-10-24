@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Atom: a connected, text-free pixel core for Hyprland terminals."""
+
 import sys
 from pathlib import Path
 

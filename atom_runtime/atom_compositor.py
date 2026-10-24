@@ -1,4 +1,5 @@
 """Build and load Atom's compositor renderer against the running Hyprland ABI."""
+
 import fcntl
 import hashlib
 import os
@@ -14,7 +15,9 @@ from .state import ROOT
 def run(*args):
     result = subprocess.run(args, text=True, capture_output=True, timeout=90)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"{args[0]} failed")
+        raise RuntimeError(
+            result.stderr.strip() or result.stdout.strip() or f"{args[0]} failed"
+        )
     return result.stdout.strip()
 
 
@@ -22,22 +25,47 @@ def build(version):
     flags = shlex.split(run("pkg-config", "--cflags", "hyprland", "json-c"))
     libs = shlex.split(run("pkg-config", "--libs", "hyprland", "json-c"))
     includes = [Path(f[2:]) for f in flags if f.startswith("-I")]
-    header = next((p / "hyprland/src/version.h" for p in includes
-                   if (p / "hyprland/src/version.h").is_file()), None)
+    header = next(
+        (
+            p / "hyprland/src/version.h"
+            for p in includes
+            if (p / "hyprland/src/version.h").is_file()
+        ),
+        None,
+    )
     if header is None:
-        header = next((p / "src/version.h" for p in includes if (p / "src/version.h").is_file()), None)
+        header = next(
+            (p / "src/version.h" for p in includes if (p / "src/version.h").is_file()),
+            None,
+        )
     if header is None:
         raise RuntimeError("нужны заголовки разработки установленной версии Hyprland")
-    definitions = dict(re.findall(r'^#define\s+(\w+)\s+"([^"]*)"', header.read_text(), re.M))
+    definitions = dict(
+        re.findall(r'^#define\s+(\w+)\s+"([^"]*)"', header.read_text(), re.M)
+    )
     abi = definitions["GIT_COMMIT_HASH"]
-    for role, key in (("aq", "AQUAMARINE"), ("hu", "HYPRUTILS"), ("hg", "HYPRGRAPHICS"),
-                      ("hc", "HYPRCURSOR"), ("hlg", "HYPRLANG")):
+    for role, key in (
+        ("aq", "AQUAMARINE"),
+        ("hu", "HYPRUTILS"),
+        ("hg", "HYPRGRAPHICS"),
+        ("hc", "HYPRCURSOR"),
+        ("hlg", "HYPRLANG"),
+    ):
         abi += "_" + role + "_" + definitions[key + "_VERSION"].rsplit(".", 1)[0]
     if abi != version.get("abiHash"):
-        raise RuntimeError("заголовки Hyprland не совпадают с работающим композитором; перезапусти сессию после обновления")
+        raise RuntimeError(
+            "заголовки Hyprland не совпадают с работающим композитором; перезапусти сессию после обновления"
+        )
     compiler = os.environ.get("CXX", "g++")
-    sources = [ROOT / "atom/compositor.cpp", ROOT / "atom/compositor-shader.hpp", ROOT / "atom/interaction.hpp", ROOT / "atom/lava.hpp"]
-    digest = hashlib.sha256((abi + run(compiler, "--version") + repr(flags + libs)).encode())
+    sources = [
+        ROOT / "atom/compositor.cpp",
+        ROOT / "atom/compositor-shader.hpp",
+        ROOT / "atom/interaction.hpp",
+        ROOT / "atom/lava.hpp",
+    ]
+    digest = hashlib.sha256(
+        (abi + run(compiler, "--version") + repr(flags + libs)).encode()
+    )
     for source in sources:
         digest.update(source.read_bytes())
     identity = digest.hexdigest()[:20]
@@ -50,8 +78,20 @@ def build(version):
             fd, temporary = tempfile.mkstemp(suffix=".so", dir=cache)
             os.close(fd)
             try:
-                run(compiler, "-std=c++26", "-O2", "-shared", "-fPIC", "-fno-gnu-unique",
-                    f'-DATOM_BUILD_ID="{identity}"', *flags, str(sources[0]), "-o", temporary, *libs)
+                run(
+                    compiler,
+                    "-std=c++26",
+                    "-O2",
+                    "-shared",
+                    "-fPIC",
+                    "-fno-gnu-unique",
+                    f'-DATOM_BUILD_ID="{identity}"',
+                    *flags,
+                    str(sources[0]),
+                    "-o",
+                    temporary,
+                    *libs,
+                )
                 os.replace(temporary, output)
             finally:
                 Path(temporary).unlink(missing_ok=True)
@@ -63,12 +103,20 @@ def load(folder, version, plugins):
     existing = next((p for p in plugins if p.get("name") == "atom"), None)
     if existing:
         if existing.get("version") != "0.1-" + identity:
-            raise RuntimeError("работает другой рендер Atom; заверши его перед запуском обновлённой версии")
+            raise RuntimeError(
+                "работает другой рендер Atom; заверши его перед запуском обновлённой версии"
+            )
     else:
         result = run("hyprctl", "plugin", "load", str(output))
         if result != "ok":
             raise RuntimeError(f"не удалось загрузить Atom: {result}")
-    if (folder / "compositor-ready").read_text() != identity:
+    try:
+        confirmed = (folder / "compositor-ready").read_text() == identity
+    except OSError:
+        confirmed = False
+    if not confirmed:
+        if not existing:
+            unload(output)
         raise RuntimeError("рендер Atom не подтвердил запуск")
     return output
 
