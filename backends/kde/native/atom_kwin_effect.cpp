@@ -207,8 +207,14 @@ private:
             return;
 
         QFile file(m_runtimePath + QStringLiteral("/compositor-state.json"));
-        if (!file.open(QIODevice::ReadOnly))
+        if (!file.open(QIODevice::ReadOnly)) {
+            if (!m_tokens.isEmpty() || !m_nodes.isEmpty()) {
+                m_tokens.clear();
+                m_nodeColors = QJsonObject();
+                rebuildNodes();
+            }
             return;
+        }
 
         QJsonParseError error{};
         const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
