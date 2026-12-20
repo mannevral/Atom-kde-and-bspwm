@@ -531,8 +531,8 @@ void updateOverlayShape(Display* display, Window overlay, int screenWidth, int s
         XRectangle rect{};
         rect.x = short(x0);
         rect.y = short(y0);
-        rect.width = unsigned short(std::min(x1 - x0, 65535));
-        rect.height = unsigned short(std::min(y1 - y0, 65535));
+        rect.width = static_cast<unsigned short>(std::min(x1 - x0, 65535));
+        rect.height = static_cast<unsigned short>(std::min(y1 - y0, 65535));
         regions.push_back(rect);
     };
 
