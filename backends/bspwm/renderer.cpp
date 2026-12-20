@@ -489,16 +489,18 @@ void renderField(Display* display, Window overlay, int screenWidth, int screenHe
             if (pixel.total < FieldCutoff) continue;
             const float inv = 1.f / std::max(pixel.total, .001f);
             const float r = pixel.red * inv, g = pixel.green * inv, b = pixel.blue * inv;
-            const float luminance = .2126f * r + .7152f * g + .0722f * b;
-            const float tintR = (luminance + (r - luminance) * .84f) * .92f;
-            const float tintG = (luminance + (g - luminance) * .84f) * .92f;
-            const float tintB = (luminance + (b - luminance) * .84f) * .92f;
-            const float shade = pixel.total < RimCutoff ? 1.f : .74f;
+            // Keep the selected terminal color saturated. KWin's path writes
+            // fully opaque ARGB pixels; the old Cairo path also needs explicit
+            // alpha rather than relying on the overlay's window background.
+            const float shade = pixel.total < RimCutoff ? 1.f : .88f;
             const auto channel = [&](float value) {
                 return uint32_t(std::clamp(value * shade, 0.f, 1.f) * 255.f);
             };
-            pixels[size_t(y) * width + x] = 0xff000000u |
-                (channel(tintR) << 16) | (channel(tintG) << 8) | channel(tintB);
+            const uint32_t red = channel(r);
+            const uint32_t green = channel(g);
+            const uint32_t blue = channel(b);
+            pixels[size_t(y) * width + x] =
+                (0xffu << 24) | (red << 16) | (green << 8) | blue;
         }
     }
 
@@ -533,7 +535,9 @@ void renderField(Display* display, Window overlay, int screenWidth, int screenHe
         width, height, width * int(sizeof(uint32_t)));
     cairo_surface_mark_dirty(field);
     cairo_save(cr);
-    cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    // SOURCE preserves the fully opaque ARGB pixels exactly. OVER could
+    // compound with stale/transparent contents on some XRender compositors.
+    cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
     cairo_set_source_surface(cr, field, bounds.x, bounds.y);
     cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_NEAREST);
     cairo_paint(cr);
