@@ -534,10 +534,11 @@ private:
                 for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
                     EffectWindow *above = stacking[wi];
                     if (above && !above->isDeleted() && !above->isHidden() &&
-                        !above->isMinimized() && above->opacity() >= 0.01)
+                        !above->isMinimized() && above->opacity() >= 0.01) {
                         const auto aboveFrame = above->frameGeometry();
                         visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
                                                  aboveFrame.width(), aboveFrame.height()));
+                    }
                 }
                 bridges.push_back({
                     i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
