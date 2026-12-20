@@ -7,7 +7,7 @@ NATIVE_TESTS = build/test-interaction build/test-lava build/test-state
 CPP_SOURCES = $(wildcard atom/*.cpp atom/*.hpp tests/*.cpp)
 QML_SOURCES = $(wildcard shell/*.qml shell/theme/*.qml)
 
-.PHONY: test test-python test-native preview format check-format clean
+.PHONY: test test-python test-native preview renderer-bspwm format check-format clean
 
 test: test-python test-native
 
@@ -30,6 +30,11 @@ build/test-state: tests/atom_state.cpp atom/state.hpp | build
 	$(CXX) -std=c++26 $(CXXFLAGS) $< $$(pkg-config --cflags --libs json-c) -o $@
 
 preview: build/atom-preview
+
+renderer-bspwm: build/atom-bspwm-renderer
+
+build/atom-bspwm-renderer: backends/bspwm/renderer.cpp | build
+	$(CXX) -std=c++20 $(CXXFLAGS) $< -o $@ $(pkg-config --cflags --libs x11 xrender xext cairo json-c)
 
 build/atom-preview: atom/preview.cpp atom/compositor-shader.hpp atom/lava.hpp atom/interaction.hpp | build
 	$(CXX) -std=c++26 $(CXXFLAGS) $< -lEGL -lGLESv2 -o $@
