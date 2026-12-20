@@ -8,6 +8,7 @@
 #include <KConfigGroup>
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
+#include <opengl/eglcontext.h>
 #include <opengl/glutils.h>
 #include <core/renderviewport.h>
 
@@ -124,7 +125,11 @@ public:
         m_frameTimer.start();
     }
 
-    ~AtomKWinEffect() override = default;
+    ~AtomKWinEffect() override
+    {
+        if (m_context)
+            (void)m_context->makeCurrent();
+    }
 
     bool isActive() const override
     {
@@ -160,6 +165,13 @@ public:
         field.fill(Qt::transparent);
 
         renderField(field, renderRect);
+
+        if (!m_context) {
+            if (auto *context = EglContext::currentContext())
+                m_context = context->shared_from_this();
+        }
+        if (!m_context)
+            return true;
 
         m_texture = GLTexture::upload(field);
         if (!m_texture)
@@ -401,6 +413,7 @@ private:
         {QStringLiteral("foreground"), QColor("#fcfcfc")},
     };
     QList<Node> m_nodes;
+    std::shared_ptr<EglContext> m_context;
     std::unique_ptr<GLTexture> m_texture;
     QTimer m_stateTimer;
     QTimer m_frameTimer;
