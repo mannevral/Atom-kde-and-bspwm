@@ -2,6 +2,8 @@ PYTHON ?= python3
 CXX ?= g++
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 QMLFORMAT ?= /usr/lib/qt6/bin/qmlformat
+BSPWM_CFLAGS = $(shell pkg-config --cflags x11 xrender xext cairo json-c)
+BSPWM_LIBS = $(shell pkg-config --libs x11 xrender xext cairo json-c)
 
 NATIVE_TESTS = build/test-interaction build/test-lava build/test-state
 CPP_SOURCES = $(wildcard atom/*.cpp atom/*.hpp tests/*.cpp)
@@ -34,7 +36,7 @@ preview: build/atom-preview
 renderer-bspwm: build/atom-bspwm-renderer
 
 build/atom-bspwm-renderer: backends/bspwm/renderer.cpp | build
-	$(CXX) -std=c++20 $(CXXFLAGS) $< -o $@ $(pkg-config --cflags --libs x11 xrender xext cairo json-c)
+	$(CXX) -std=c++20 $(CXXFLAGS) $(BSPWM_CFLAGS) $< -o $@ $(BSPWM_LIBS)
 
 build/atom-preview: atom/preview.cpp atom/compositor-shader.hpp atom/lava.hpp atom/interaction.hpp | build
 	$(CXX) -std=c++26 $(CXXFLAGS) $< -lEGL -lGLESv2 -o $@
