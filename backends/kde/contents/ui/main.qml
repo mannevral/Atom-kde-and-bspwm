@@ -58,13 +58,13 @@ SceneEffect {
         Repeater {
             model: windows
             delegate: Item {
-                required property var model
-                property var targetWindow: model.window
+                required property var window
+                property var targetWindow: window
                 x: targetWindow.frameGeometry.x - SceneView.screen.geometry.x
                 y: targetWindow.frameGeometry.y - SceneView.screen.geometry.y
                 width: targetWindow.frameGeometry.width
                 height: targetWindow.frameGeometry.height
-                visible: !targetWindow.minimized && !targetWindow.deleted
+                visible: !targetWindow.minimized && !targetWindow.deleted && targetWindow.onCurrentDesktop
 
                 WindowThumbnail {
                     anchors.fill: parent
