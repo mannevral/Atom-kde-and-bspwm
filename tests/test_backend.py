@@ -57,49 +57,70 @@ class BackendDetectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_backend("sway", environ={})
 
-    def test_kde_installer_disables_unsafe_scene_effect(self):
+    def test_kde_installer_builds_native_effect_and_sets_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
-            package = Path(temp) / "kwin/effects/atom-kde"
-            package.mkdir(parents=True)
-            (package / "stale-file").write_text("legacy")
+            home = Path(temp)
+            plugin = home / ".local/lib/qt6/plugins/kwin/effects/plugins/libatomkwin.so"
+            old_package = home / "data/kwin/effects/atom-kde"
+            old_package.mkdir(parents=True)
+            (old_package / "legacy.qml").write_text("legacy")
+            env_dir = home / "config/plasma-workspace/env"
+            env_dir.mkdir(parents=True)
+            old_env = env_dir / "atom-qml-file-read.sh"
+            old_env.write_text("export QML_XHR_ALLOW_FILE_READ=1")
             commands = {
+                "cmake": "/usr/bin/cmake",
                 "kwriteconfig6": "/usr/bin/kwriteconfig6",
                 "qdbus6": "/usr/bin/qdbus6",
             }
+
+            def fake_run(*args):
+                if args[0] == "/usr/bin/cmake" and args[1] == "--install":
+                    plugin.parent.mkdir(parents=True, exist_ok=True)
+                    plugin.write_bytes(b"native plugin test stub")
+                return "true"
+
             with (
-                patch.dict(os.environ, {"XDG_DATA_HOME": temp}),
+                patch.dict(os.environ, {
+                    "XDG_CACHE_HOME": str(home / "cache"),
+                    "XDG_CONFIG_HOME": str(home / "config"),
+                    "XDG_DATA_HOME": str(home / "data"),
+                }),
+                patch("pathlib.Path.home", return_value=home),
                 patch(
                     "atom_runtime.backend_renderers.shutil.which",
                     side_effect=commands.get,
                 ),
-                patch("atom_runtime.backend_renderers._run") as run,
+                patch("atom_runtime.backend_renderers._run", side_effect=fake_run) as run,
             ):
-                with self.assertRaisesRegex(RuntimeError, "перехватывает"):
-                    install_kde_effect(Path(temp) / "runtime")
+                install_kde_effect(home / "runtime")
 
-            self.assertFalse(package.exists())
+            self.assertTrue(plugin.is_file())
+            self.assertFalse(old_package.exists())
+            self.assertFalse(old_env.exists())
+            plugin_env = env_dir / "atom-kwin-plugin-path.sh"
+            self.assertIn("QT_PLUGIN_PATH=", plugin_env.read_text())
+            self.assertIn("export QT_PLUGIN_PATH=", plugin_env.read_text())
             run.assert_any_call(
                 "/usr/bin/kwriteconfig6",
-                "--file",
-                "kwinrc",
-                "--group",
-                "Plugins",
-                "--key",
-                "atom-kdeEnabled",
-                "false",
+                "--file", "kwinrc",
+                "--group", "Effect-atom-kde",
+                "--key", "RuntimePath",
+                str(home / "runtime"),
+            )
+            run.assert_any_call(
+                "/usr/bin/kwriteconfig6",
+                "--file", "kwinrc",
+                "--group", "Plugins",
+                "--key", "atom-kdeEnabled",
+                "true",
             )
             run.assert_any_call(
                 "/usr/bin/qdbus6",
                 "org.kde.KWin",
                 "/Effects",
-                "org.kde.kwin.Effects.unloadEffect",
+                "org.kde.kwin.Effects.loadEffect",
                 "atom-kde",
-            )
-            run.assert_any_call(
-                "/usr/bin/qdbus6",
-                "org.kde.KWin",
-                "/KWin",
-                "reconfigure",
             )
 
 
