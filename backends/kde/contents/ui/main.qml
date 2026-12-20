@@ -63,8 +63,7 @@ SceneEffect {
         Repeater {
             model: windows
             delegate: Item {
-                required property var window
-                property var targetWindow: window
+                property var targetWindow: model.window
                 x: targetWindow.frameGeometry.x - SceneView.screen.geometry.x
                 y: targetWindow.frameGeometry.y - SceneView.screen.geometry.y
                 width: targetWindow.frameGeometry.width
