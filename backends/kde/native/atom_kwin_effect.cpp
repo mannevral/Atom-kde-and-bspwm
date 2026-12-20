@@ -5,6 +5,7 @@
 #include "atom/lava.hpp"
 
 #include <effect/effect.h>
+#include <KConfigGroup>
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
 #include <opengl/glutils.h>
@@ -36,7 +37,6 @@ namespace
 constexpr int PixelSize = 6;
 constexpr float FieldCutoff = 1.0f;
 constexpr float RimCutoff = 1.65f;
-constexpr float Pi = 3.14159265358979323846f;
 
 struct Node
 {
@@ -111,7 +111,8 @@ class AtomKWinEffect final : public Effect
 public:
     AtomKWinEffect()
     {
-        m_runtimePath = effects->config().readEntry("RuntimePath", QString());
+        const KConfigGroup config(effects->config(), QStringLiteral("Effect-atom-kde"));
+        m_runtimePath = config.readEntry("RuntimePath", QString());
         readState();
 
         m_stateTimer.setInterval(100ms);
