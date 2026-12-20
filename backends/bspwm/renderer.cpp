@@ -247,7 +247,7 @@ void parseColors(json_object* object, std::map<std::string, Color>& output,
         if (!json_object_is_type(value, json_type_string)) continue;
         const std::string text = json_object_get_string(value);
         auto role = rolesAllowed ? palette.find(text) : palette.end();
-        output[key] = role != palette.end() ? role->second : parseHex(text);
+        output[key] = role != palette.end() ? role->second : parseHex(text.c_str());
     }
 }
 
@@ -624,7 +624,7 @@ int main(int argc, char** argv) {
                 if (!json_object_is_type(value, json_type_string)) continue;
                 const std::string name = json_object_get_string(value);
                 auto role = palette.find(name);
-                nodeColors[key] = role == palette.end() ? parseHex(name, palette["accent"]) : role->second;
+                nodeColors[key] = role == palette.end() ? parseHex(name.c_str(), palette["accent"]) : role->second;
             }
         }
 
