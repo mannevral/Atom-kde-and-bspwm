@@ -38,4 +38,5 @@ jobs:
                 -DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins &&
               cmake --build /tmp/atom-kwin-build --parallel &&
               cmake --install /tmp/atom-kwin-build
+              test -f /tmp/atom-kwin-prefix/lib/qt6/plugins/kwin/effects/plugins/atomkwin.so
             '
