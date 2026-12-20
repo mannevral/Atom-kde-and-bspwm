@@ -65,7 +65,13 @@ class BackendDetectionTests(unittest.TestCase):
                 "qdbus6": "/usr/bin/qdbus6",
             }
             with (
-                patch.dict(os.environ, {"XDG_DATA_HOME": temp}),
+                patch.dict(
+                    os.environ,
+                    {
+                        "XDG_DATA_HOME": temp,
+                        "XDG_CONFIG_HOME": str(Path(temp) / "config"),
+                    },
+                ),
                 patch(
                     "atom_runtime.backend_renderers.shutil.which",
                     side_effect=commands.get,
@@ -83,6 +89,11 @@ class BackendDetectionTests(unittest.TestCase):
                 qml,
             )
             self.assertNotIn("__ATOM_RUNTIME__", qml)
+            env_script = (
+                Path(temp)
+                / "config/plasma-workspace/env/atom-qml-file-read.sh"
+            )
+            self.assertIn("export QML_XHR_ALLOW_FILE_READ=1", env_script.read_text())
             run.assert_any_call(
                 "/usr/bin/kwriteconfig6",
                 "--file",
