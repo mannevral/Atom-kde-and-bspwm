@@ -73,7 +73,7 @@ def install_kde_effect(runtime):
     plugin_root = str(prefix / "lib/qt6/plugins")
     env_script.write_text(
         "# Add Atom's per-user native KWin plugin directory.\\n"
-        f'export QT_PLUGIN_PATH="{plugin_root}\\u0024{{QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}}"\\n',
+        f'export QT_PLUGIN_PATH="{plugin_root}${{QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}}"\\n',
         encoding="utf-8",
     )
     env_script.chmod(0o644)
