@@ -13,7 +13,7 @@ import termios
 import time
 import tty
 
-from .backend import resolve_backend
+from .backend import BACKENDS, resolve_backend
 from .colors import color_value, next_theme_role
 from .session import (
     ClientLease,
@@ -128,7 +128,7 @@ def watch():
     return 0
 
 
-def overlay():
+def overlay(backend):
     from .atom_compositor import load, unload
 
     folder = runtime()
@@ -139,19 +139,29 @@ def overlay():
             return 0
 
         child = None
+        renderer = None
         stopping = False
 
         def stop(_sig, _frame):
             nonlocal stopping
             stopping = True
-            if child is not None and child.poll() is None:
-                child.terminate()
+            for process in (child, renderer):
+                if process is not None and process.poll() is None:
+                    process.terminate()
 
         with signal_handlers(stop), ExitStack() as cleanup:
             clear_readiness(folder)
             (folder / "visual.json").unlink(missing_ok=True)
-            output = load(folder, hypr_json("version"), hypr_json("plugin list"))
-            cleanup.callback(unload, output)
+            if backend == "hyprland":
+                output = load(folder, hypr_json("version"), hypr_json("plugin list"))
+                cleanup.callback(unload, output)
+            elif backend == "kde":
+                from .backend_renderers import install_kde_effect
+
+                install_kde_effect(folder)
+            elif backend != "bspwm":
+                raise RuntimeError(f"неподдерживаемый backend: {backend}")
+
             cleanup.callback(clear_readiness, folder)
             if stopping:
                 return 0
@@ -160,15 +170,32 @@ def overlay():
                 ATOM_RUNTIME=str(folder),
                 ATOM_PYTHON=sys.executable,
                 ATOM_COMMAND=str(ROOT / "bin/atom"),
+                ATOM_BACKEND=backend,
             )
+            if backend == "bspwm":
+                from .backend_renderers import build_bspwm_renderer
+
+                binary = build_bspwm_renderer()
+                renderer = subprocess.Popen(
+                    [str(binary), str(folder)],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                cleanup.callback(stop_process, renderer)
+
             child = subprocess.Popen(
                 ["quickshell", "-p", str(ROOT / "shell/atom.qml")], env=env
             )
             cleanup.callback(stop_process, child)
             if stopping:
                 stop_process(child)
-            status = child.wait()
-            return 0 if stopping else status
+            while child.poll() is None:
+                if renderer is not None and renderer.poll() not in (None, 0):
+                    stop_process(child)
+                    raise RuntimeError("bspwm renderer завершился с ошибкой")
+                time.sleep(0.1)
+            return 0 if stopping else child.returncode
 
 
 def stop_legacy(folder, identity):
@@ -257,16 +284,26 @@ def run_terminal(folder, lease, stopping):
             raise RuntimeError("рендер Atom остановился")
 
 
-def client(color="theme"):
-    from .atom_compositor import build
-
+def client(color="theme", backend="hyprland"):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise RuntimeError("запусти Atom внутри терминала")
-    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        raise RuntimeError("Atom требует сессию Hyprland")
-    folder = runtime()
-    _, identity = build(hypr_json("version"))
-    stop_legacy(folder, identity)
+    if backend == "hyprland":
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            raise RuntimeError("Atom требует сессию Hyprland")
+        folder = runtime()
+        _, identity = build(hypr_json("version"))
+        stop_legacy(folder, identity)
+    elif backend == "kde":
+        if not os.environ.get("WAYLAND_DISPLAY"):
+            raise RuntimeError("KDE backend требует Wayland-сессию")
+        folder = runtime()
+    elif backend == "bspwm":
+        if not os.environ.get("DISPLAY"):
+            raise RuntimeError("bspwm backend требует X11 DISPLAY")
+        folder = runtime()
+    else:
+        raise RuntimeError(f"неподдерживаемый backend: {backend}")
+
     stopping = False
 
     def stop(_sig, _frame):
@@ -276,7 +313,13 @@ def client(color="theme"):
     with signal_handlers(stop), ClientLease(folder, color) as lease:
         with (folder / "overlay.log").open("a") as log:
             launcher = subprocess.Popen(
-                [sys.executable, str(ROOT / "bin/atom"), "--overlay"],
+                [
+                    sys.executable,
+                    str(ROOT / "bin/atom"),
+                    "--backend",
+                    backend,
+                    "--overlay",
+                ],
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,
@@ -287,8 +330,6 @@ def client(color="theme"):
                 with terminal_session(lease.token):
                     run_terminal(folder, lease, lambda: stopping)
         finally:
-            # The overlay is shared by other terminals and stops after the last
-            # lease disappears. Reap this launcher without terminating the service.
             launcher.poll()
     return 0
 
@@ -298,6 +339,9 @@ def main():
         description="Atom — связанные пиксельные ядра. Выход: Q / Esc / Ctrl+C."
     )
     backend_group = parser.add_mutually_exclusive_group()
+    backend_group.add_argument(
+        "--backend", choices=BACKENDS, help="явно выбрать renderer backend"
+    )
     backend_group.add_argument(
         "-hyprland", dest="backend", action="store_const", const="hyprland",
         help="использовать рендер Hyprland",
@@ -327,12 +371,9 @@ def main():
     args = parser.parse_args()
     try:
         backend = resolve_backend(args.backend)
-        if backend != "hyprland":
-            raise RuntimeError(
-                f"backend {backend} выбран корректно, но его отдельный рендер "
-                "ещё находится в разработке"
-            )
         if args.build:
+            if backend != "hyprland":
+                raise RuntimeError("--build сейчас собирает только Hyprland plugin")
             from .atom_compositor import build
 
             print(build(hypr_json("version"))[0])
@@ -340,8 +381,8 @@ def main():
         if args.watch:
             return watch()
         if args.overlay:
-            return overlay()
-        return client(args.color)
+            return overlay(backend)
+        return client(args.color, backend)
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"Atom: {exc}", file=sys.stderr)
         return 1
