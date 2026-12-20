@@ -172,6 +172,10 @@ def overlay(backend):
                 ATOM_COMMAND=str(ROOT / "bin/atom"),
                 ATOM_BACKEND=backend,
             )
+            child = subprocess.Popen(
+                ["quickshell", "-p", str(ROOT / "shell/atom.qml")], env=env
+            )
+            cleanup.callback(stop_process, child)
             if backend == "bspwm":
                 from .backend_renderers import build_bspwm_renderer
 
@@ -183,11 +187,6 @@ def overlay(backend):
                     stderr=subprocess.DEVNULL,
                 )
                 cleanup.callback(stop_process, renderer)
-
-            child = subprocess.Popen(
-                ["quickshell", "-p", str(ROOT / "shell/atom.qml")], env=env
-            )
-            cleanup.callback(stop_process, child)
             if stopping:
                 stop_process(child)
             while child.poll() is None:
