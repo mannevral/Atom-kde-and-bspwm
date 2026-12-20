@@ -23,32 +23,20 @@ def _run(*args):
 
 
 def install_kde_effect(runtime):
-    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-    package = data_home / "kwin/effects/atom-kde"
-    ui = package / "contents/ui"
-    ui.mkdir(parents=True, exist_ok=True)
-    metadata = ROOT / "backends/kde/metadata.json"
-    qml = ROOT / "backends/kde/contents/ui/main.qml"
-    qml_text = qml.read_text()
-    qml_text = qml_text.replace('"__ATOM_RUNTIME__"', json.dumps(str(runtime)))
-    (package / "metadata.json").write_text(metadata.read_text())
-    (ui / "main.qml").write_text(qml_text)
+    """Disable the unsafe legacy SceneEffect renderer.
 
-    # KWin disables XMLHttpRequest file:// reads unless this variable is
-    # present in its environment. Plasma sources these scripts at login.
-    config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    env_dir = config_home / "plasma-workspace/env"
-    env_dir.mkdir(parents=True, exist_ok=True)
-    env_script = env_dir / "atom-qml-file-read.sh"
-    env_script.write_text(
-        "# Allow Atom's KWin effect to read its local compositor state.\n"
-        "export QML_XHR_ALLOW_FILE_READ=1\n"
-    )
-    env_script.chmod(0o644)
-
+    KWin's QuickSceneEffect grabs the keyboard and intercepts all pointer
+    events whenever it becomes visible. A passive desktop decoration cannot
+    be implemented with SceneEffect; keep it disabled until the native
+    non-interactive KWin renderer is available.
+    """
     config = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig")
+    dbus = shutil.which("qdbus6") or shutil.which("qdbus")
     if not config:
-        raise RuntimeError("не найден kwriteconfig6 для включения KWin effect")
+        raise RuntimeError("не найден kwriteconfig6 для отключения небезопасного KDE effect")
+    if not dbus:
+        raise RuntimeError("не найден qdbus6 для выгрузки KDE effect")
+
     _run(
         config,
         "--file",
@@ -57,12 +45,26 @@ def install_kde_effect(runtime):
         "Plugins",
         "--key",
         "atom-kdeEnabled",
-        "true",
+        "false",
     )
-    dbus = shutil.which("qdbus6") or shutil.which("qdbus")
-    if not dbus:
-        raise RuntimeError("не найден qdbus6 для перезагрузки конфигурации KWin")
+    # Unload immediately if the old effect is currently active, then apply
+    # the disabled setting. The effect must never be allowed to grab input.
+    _run(
+        dbus,
+        "org.kde.KWin",
+        "/Effects",
+        "org.kde.kwin.Effects.unloadEffect",
+        "atom-kde",
+    )
     _run(dbus, "org.kde.KWin", "/KWin", "reconfigure")
+
+    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    shutil.rmtree(data_home / "kwin/effects/atom-kde", ignore_errors=True)
+    raise RuntimeError(
+        "KDE renderer временно отключён: старый SceneEffect перехватывает "
+        "мышь и клавиатуру. Нужен нативный KWin effect без захвата ввода; "
+        "безопасный режим оставляет Plasma управляемой."
+    )
 
 
 def build_bspwm_renderer():
