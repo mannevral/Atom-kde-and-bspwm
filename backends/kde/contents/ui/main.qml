@@ -135,7 +135,10 @@ SceneEffect {
                         const ca = colorFor(a.title), cb = colorFor(b.title);
                         ctx.save();
                         ctx.globalAlpha = Math.max(0, 1 - distance / (a.r + b.r + 150)) * 0.9;
-                        ctx.strokeStyle = ca;
+                        const bridgeGradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+                        bridgeGradient.addColorStop(0, ca);
+                        bridgeGradient.addColorStop(1, cb);
+                        ctx.strokeStyle = bridgeGradient;
                         ctx.lineWidth = Math.max(12, Math.min(a.r, b.r) * 0.48);
                         ctx.lineCap = "round";
                         ctx.beginPath();
