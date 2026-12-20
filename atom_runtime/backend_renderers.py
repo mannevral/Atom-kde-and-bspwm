@@ -12,9 +12,13 @@ from .state import ROOT
 
 
 def _run(*args):
-    result = subprocess.run(args, text=True, capture_output=True, timeout=20)
+    result = subprocess.run(args, text=True, capture_output=True, timeout=120)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"{args[0]} failed")
+        raise RuntimeError(
+            result.stderr.strip()
+            or result.stdout.strip()
+            or f"{args[0]} failed"
+        )
     return result.stdout.strip()
 
 
@@ -33,7 +37,16 @@ def install_kde_effect(runtime):
     config = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig")
     if not config:
         raise RuntimeError("не найден kwriteconfig6 для включения KWin effect")
-    _run(config, "--file", "kwinrc", "--group", "Plugins", "--key", "atom-kdeEnabled", "true")
+    _run(
+        config,
+        "--file",
+        "kwinrc",
+        "--group",
+        "Plugins",
+        "--key",
+        "atom-kdeEnabled",
+        "true",
+    )
     dbus = shutil.which("qdbus6") or shutil.which("qdbus")
     if not dbus:
         raise RuntimeError("не найден qdbus6 для перезагрузки конфигурации KWin")
@@ -61,8 +74,18 @@ def build_bspwm_renderer():
     if not output.exists():
         temporary = output.with_suffix(".tmp")
         try:
-            _run(compiler, "-std=c++20", "-O2", "-Wall", "-Wextra",
-                 str(source), "-o", str(temporary), *flags, *libs)
+            _run(
+                compiler,
+                "-std=c++20",
+                "-O2",
+                "-Wall",
+                "-Wextra",
+                str(source),
+                "-o",
+                str(temporary),
+                *flags,
+                *libs,
+            )
             os.replace(temporary, output)
         finally:
             temporary.unlink(missing_ok=True)
