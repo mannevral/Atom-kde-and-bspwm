@@ -280,8 +280,6 @@ private:
         m_nodes = std::move(next);
         if (changed)
             effects->addRepaintFull();
-        if (m_nodes.isEmpty())
-            m_texture.reset();
     }
 
     void renderField(QImage &image, const QRectF &renderRect) const
