@@ -288,6 +288,8 @@ def client(color="theme", backend="hyprland"):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise RuntimeError("запусти Atom внутри терминала")
     if backend == "hyprland":
+        from .atom_compositor import build
+
         if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
             raise RuntimeError("Atom требует сессию Hyprland")
         folder = runtime()
