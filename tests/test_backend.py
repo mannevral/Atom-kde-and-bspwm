@@ -119,6 +119,13 @@ class BackendDetectionTests(unittest.TestCase):
                 "/usr/bin/qdbus6",
                 "org.kde.KWin",
                 "/Effects",
+                "org.kde.kwin.Effects.unloadEffect",
+                "atom-kde",
+            )
+            run.assert_any_call(
+                "/usr/bin/qdbus6",
+                "org.kde.KWin",
+                "/Effects",
                 "org.kde.kwin.Effects.loadEffect",
                 "atom-kde",
             )
