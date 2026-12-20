@@ -57,43 +57,27 @@ class BackendDetectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_backend("sway", environ={})
 
-    def test_kde_installer_substitutes_runtime_path(self):
+    def test_kde_installer_disables_unsafe_scene_effect(self):
         with tempfile.TemporaryDirectory() as temp:
-            runtime = Path(temp) / "runtime"
+            package = Path(temp) / "kwin/effects/atom-kde"
+            package.mkdir(parents=True)
+            (package / "stale-file").write_text("legacy")
             commands = {
                 "kwriteconfig6": "/usr/bin/kwriteconfig6",
                 "qdbus6": "/usr/bin/qdbus6",
             }
             with (
-                patch.dict(
-                    os.environ,
-                    {
-                        "XDG_DATA_HOME": temp,
-                        "XDG_CONFIG_HOME": str(Path(temp) / "config"),
-                    },
-                ),
+                patch.dict(os.environ, {"XDG_DATA_HOME": temp}),
                 patch(
                     "atom_runtime.backend_renderers.shutil.which",
                     side_effect=commands.get,
                 ),
                 patch("atom_runtime.backend_renderers._run") as run,
             ):
-                install_kde_effect(runtime)
+                with self.assertRaisesRegex(RuntimeError, "перехватывает"):
+                    install_kde_effect(Path(temp) / "runtime")
 
-            qml = (
-                Path(temp)
-                / "kwin/effects/atom-kde/contents/ui/main.qml"
-            ).read_text()
-            self.assertIn(
-                f'property string runtimePath: "{runtime}"',
-                qml,
-            )
-            self.assertNotIn("__ATOM_RUNTIME__", qml)
-            env_script = (
-                Path(temp)
-                / "config/plasma-workspace/env/atom-qml-file-read.sh"
-            )
-            self.assertIn("export QML_XHR_ALLOW_FILE_READ=1", env_script.read_text())
+            self.assertFalse(package.exists())
             run.assert_any_call(
                 "/usr/bin/kwriteconfig6",
                 "--file",
@@ -102,7 +86,14 @@ class BackendDetectionTests(unittest.TestCase):
                 "Plugins",
                 "--key",
                 "atom-kdeEnabled",
-                "true",
+                "false",
+            )
+            run.assert_any_call(
+                "/usr/bin/qdbus6",
+                "org.kde.KWin",
+                "/Effects",
+                "org.kde.kwin.Effects.unloadEffect",
+                "atom-kde",
             )
             run.assert_any_call(
                 "/usr/bin/qdbus6",
@@ -110,6 +101,7 @@ class BackendDetectionTests(unittest.TestCase):
                 "/KWin",
                 "reconfigure",
             )
+
 
 
 if __name__ == "__main__":
