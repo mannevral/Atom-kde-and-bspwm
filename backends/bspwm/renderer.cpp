@@ -612,6 +612,17 @@ int main(int argc, char** argv) {
         visualInfo.depth, InputOutput, visual,
         CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWEventMask,
         &attributes);
+
+    // Some X11 compositors apply their inactive-window opacity to override-
+    // redirect windows too. This overlay is a renderer, not a dim layer:
+    // force the window-level opacity to 100%; per-pixel alpha remains intact
+    // so pixels outside the metaball field stay fully transparent.
+    const Atom opacityAtom = XInternAtom(display, "_NET_WM_WINDOW_OPACITY", False);
+    const unsigned long fullOpacity = 0xffffffffUL;
+    XChangeProperty(display, overlay, opacityAtom, XA_CARDINAL, 32,
+                    PropModeReplace,
+                    reinterpret_cast<const unsigned char*>(&fullOpacity), 1);
+
     XShapeCombineRectangles(display, overlay, ShapeInput, 0, 0, nullptr, 0, ShapeSet, Unsorted);
     XMapRaised(display, overlay);
     XFlush(display);
