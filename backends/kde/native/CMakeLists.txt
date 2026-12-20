@@ -13,6 +13,7 @@ find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui Widgets)
 find_package(KF6CoreAddons REQUIRED)
 find_package(KWin REQUIRED COMPONENTS kwin)
 
+set(BUILD_SHARED_LIBS ON)
 kcoreaddons_add_plugin(atomkwin
     SOURCES atom_kwin_effect.cpp
     INSTALL_NAMESPACE "kwin/effects/plugins"
