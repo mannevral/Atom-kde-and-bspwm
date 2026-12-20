@@ -130,7 +130,7 @@ public:
             if (m_nodes.isEmpty() || m_reducedMotion)
                 return;
             m_phase += 0.035f;
-            effects->addRepaint(QRegion(fieldBounds().toAlignedRect()));
+            effects->addRepaint(Region(QRegion(fieldBounds().toAlignedRect())));
         });
         m_frameTimer.start();
     }
@@ -269,7 +269,7 @@ private:
         m_nodeColors = colors;
         rebuildNodes();
         if (!m_nodes.isEmpty())
-            effects->addRepaint(QRegion(fieldBounds().toAlignedRect()));
+            effects->addRepaint(Region(QRegion(fieldBounds().toAlignedRect())));
     }
 
     void rebuildNodes()
@@ -438,7 +438,7 @@ private:
             QRegion damage(oldBounds.toAlignedRect());
             damage += newBounds.toAlignedRect();
             if (!damage.isEmpty())
-                effects->addRepaint(damage);
+                effects->addRepaint(Region(damage));
         }
         m_previousBounds = newBounds;
     }
