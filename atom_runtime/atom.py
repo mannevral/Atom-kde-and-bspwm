@@ -345,15 +345,24 @@ def main():
         "--backend", choices=BACKENDS, help="явно выбрать renderer backend"
     )
     backend_group.add_argument(
-        "-hyprland", dest="backend", action="store_const", const="hyprland",
+        "-hyprland",
+        dest="backend",
+        action="store_const",
+        const="hyprland",
         help="использовать рендер Hyprland",
     )
     backend_group.add_argument(
-        "-kde", dest="backend", action="store_const", const="kde",
+        "-kde",
+        dest="backend",
+        action="store_const",
+        const="kde",
         help="использовать рендер KDE Plasma Wayland",
     )
     backend_group.add_argument(
-        "-bspwm", dest="backend", action="store_const", const="bspwm",
+        "-bspwm",
+        dest="backend",
+        action="store_const",
+        const="bspwm",
         help="использовать рендер bspwm/X11",
     )
     parser.add_argument("--overlay", action="store_true", help=argparse.SUPPRESS)
