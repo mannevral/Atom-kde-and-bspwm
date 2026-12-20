@@ -5,7 +5,7 @@ SceneEffect {
     id: effect
     visible: false
 
-    property string runtimePath: Quickshell.env("ATOM_RUNTIME")
+    property string runtimePath: "__ATOM_RUNTIME__"
     property var atomWindows: []
     property var atomColors: ({})
     property var palette: ({
@@ -53,16 +53,26 @@ SceneEffect {
 
         WindowModel { id: windows }
 
+        property var windowRefs: []
+
         Repeater {
             model: windows
-            delegate: WindowThumbnail {
+            delegate: Item {
                 required property var model
-                client: model.window
-                x: model.window.frameGeometry.x - SceneView.screen.geometry.x
-                y: model.window.frameGeometry.y - SceneView.screen.geometry.y
-                width: model.window.frameGeometry.width
-                height: model.window.frameGeometry.height
-                visible: !model.window.minimized && !model.window.deleted
+                property var targetWindow: model.window
+                x: targetWindow.frameGeometry.x - SceneView.screen.geometry.x
+                y: targetWindow.frameGeometry.y - SceneView.screen.geometry.y
+                width: targetWindow.frameGeometry.width
+                height: targetWindow.frameGeometry.height
+                visible: !targetWindow.minimized && !targetWindow.deleted
+
+                WindowThumbnail {
+                    anchors.fill: parent
+                    client: targetWindow
+                }
+
+                Component.onCompleted: scene.windowRefs = scene.windowRefs.concat([targetWindow])
+                Component.onDestruction: scene.windowRefs = scene.windowRefs.filter(w => w !== targetWindow)
             }
         }
 
@@ -86,8 +96,8 @@ SceneEffect {
                 const ctx = getContext("2d");
                 ctx.clearRect(0, 0, width, height);
                 const nodes = [];
-                for (let i = 0; i < windows.count; ++i) {
-                    const w = windows.get ? windows.get(i).window : null;
+                for (let i = 0; i < scene.windowRefs.length; ++i) {
+                    const w = scene.windowRefs[i];
                     if (!w || w.minimized || w.deleted || !w.captionNormal.startsWith("Atom:"))
                         continue;
                     const rect = w.frameGeometry;
