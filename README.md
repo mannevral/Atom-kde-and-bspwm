@@ -42,28 +42,44 @@
 Move apart to stretch and break the bridge. Three or more cores can interact;
 each core stays centered in its own window.
 
-The renderer follows the current window positions inside Hyprland. Default colors
-follow the Qt system palette. A live appearance file can override semantic colors
-and enable reduced motion.
+Atom has three independent renderers:
+
+- **Hyprland** — the original native OpenGL compositor plugin.
+- **KDE Plasma Wayland** — a dedicated KWin effect that reads window geometry from KWin.
+- **bspwm/X11** — a standalone X11/Cairo overlay that tracks Atom window titles and geometry.
+
+Run `atom` for automatic backend detection, or force one with `-hyprland`,
+`-kde`, or `-bspwm`.
 
 ## Install
 
-Requires **Hyprland 0.56.2** with matching development headers and an OpenGL
-renderer, Quickshell **0.3.2**, Python **3.10+**, a C++26-capable compiler,
-`pkg-config`, and json-c. Atom builds a native Hyprland plugin; its headers must
-match the running compositor.
+Base requirements are Python 3.10+ and Quickshell 0.3.2. Additional
+packages depend on the selected backend.
 
-On Arch Linux, install the dependencies first:
+On Arch Linux:
 
 ```sh
-sudo pacman -S --needed git hyprland quickshell python gcc pkgconf json-c
+sudo pacman -S --needed git python quickshell
+```
+
+For bspwm/X11, also install Cairo, X11, XRender, Xext, json-c, pkg-config,
+and a C++ compiler:
+
+```sh
+sudo pacman -S --needed gcc pkgconf cairo libx11 libxrender libxext json-c
+```
+
+For Hyprland, install Hyprland and its matching development headers:
+
+```sh
+sudo pacman -S --needed hyprland gcc pkgconf json-c
 ```
 
 Clone and install the command for your user — the installer itself needs no `sudo`:
 
 ```sh
-git clone https://github.com/IhTiYaR0/Atom.git
-cd Atom
+git clone https://github.com/mannevral/Atom-kde-and-bspwm.git
+cd Atom-kde-and-bspwm
 ./install.sh
 export PATH="$HOME/.local/bin:$PATH"
 atom
@@ -74,13 +90,22 @@ already include `~/.local/bin`, add the PATH line to `~/.bashrc` or `~/.zshrc`.
 The installer preserves existing commands; use `./install.sh --prefix DIRECTORY`
 to choose another location.
 
-The native renderer builds on first launch and is cached automatically.
-To compile ahead of time without loading it: `./bin/atom --build`. After upgrading Hyprland, restart
-its session so the running compositor and installed headers match.
+The bspwm renderer is compiled on first launch and cached. The Hyprland plugin
+is also built automatically; to prebuild it, run `./bin/atom -hyprland --build`.
+For KDE, Atom installs its user KWin effect under
+`~/.local/share/kwin/effects/atom-kde` and enables it in KWin.
 
 ## Use
 
-Start with `atom`. To give neighboring cores different colors, use separate windows:
+Start with `atom` for automatic backend detection, or force a backend:
+
+```sh
+atom -kde
+atom -bspwm
+atom -hyprland
+```
+
+To give neighboring cores different colors, use separate windows:
 
 ```sh
 atom -c red
@@ -90,8 +115,8 @@ atom -c red
 atom -c blue
 ```
 
-Float the windows and bring them together using your Hyprland move bindings.
-Tiled neighbors may already connect.
+Bring windows together using your window manager. bspwm transparency requires
+a running X11 compositor such as picom.
 
 | Color | Example |
 | --- | --- |
@@ -104,8 +129,9 @@ English and Russian color names are supported. Press **C** to cycle theme roles.
 Exit with **Q**, **Esc**, or **Ctrl+C**. Restart Atom after updating.
 
 Up to **16 cores** can interact. Separate local windows with OSC 2 title support
-are required; tested with Foot.
-Tabs, tmux, SSH, and other compositors are currently unsupported.
+are required; tested with Foot. Tabs, tmux, and SSH are unsupported. The KDE
+effect and bspwm overlay use their own field renderers and do not yet reproduce
+the Hyprland shader pixel-for-pixel.
 
 
 <details>
@@ -129,9 +155,11 @@ last valid appearance. Explicit `-c` colors remain independent of theme roles.
 <details>
 <summary>If Atom does not start</summary>
 
-Run it inside a local Hyprland terminal. Install headers matching the running
-compositor; other Hyprland releases may need API changes. Logs are in
-`$XDG_RUNTIME_DIR/atom/$HYPRLAND_INSTANCE_SIGNATURE/overlay.log`.
+Run it inside a local terminal. KDE requires Plasma Wayland with KWin 6;
+bspwm requires an X11 session, bspwm, and a compositor such as picom. Hyprland
+requires development headers matching the running compositor. Logs are in
+`$XDG_RUNTIME_DIR/atom/none/overlay.log` for KDE/bspwm, or the current
+Hyprland session directory.
 After updating Atom, exit old instances with **Q** and restart. If a forced stop
 leaves terminal input in an unusual state, run `reset`.
 
