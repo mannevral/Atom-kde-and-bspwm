@@ -23,48 +23,94 @@ def _run(*args):
 
 
 def install_kde_effect(runtime):
-    """Disable the unsafe legacy SceneEffect renderer.
-
-    KWin's QuickSceneEffect grabs the keyboard and intercepts all pointer
-    events whenever it becomes visible. A passive desktop decoration cannot
-    be implemented with SceneEffect; keep it disabled until the native
-    non-interactive KWin renderer is available.
-    """
+    """Build and load Atom's passive native KWin effect."""
+    cmake = shutil.which("cmake")
     config = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig")
     dbus = shutil.which("qdbus6") or shutil.which("qdbus")
-    if not config:
-        raise RuntimeError("не найден kwriteconfig6 для отключения небезопасного KDE effect")
-    if not dbus:
-        raise RuntimeError("не найден qdbus6 для выгрузки KDE effect")
+    missing = [
+        name for name, value in (
+            ("cmake", cmake),
+            ("kwriteconfig6", config),
+            ("qdbus6", dbus),
+        ) if not value
+    ]
+    if missing:
+        raise RuntimeError(
+            "для нативного KDE-рендера нужны команды: " + ", ".join(missing)
+        )
+
+    source = ROOT / "backends/kde/native"
+    if not (source / "CMakeLists.txt").is_file():
+        raise RuntimeError("исходники нативного KWin effect не найдены")
+
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "atom" / "kwin"
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+    build = cache / "build"
+    prefix = Path.home() / ".local"
+    plugin_dir = prefix / "lib/qt6/plugins/kwin/effects/plugins"
+    plugin = plugin_dir / "libatomkwin.so"
+
+    _run(
+        cmake,
+        "-S", str(source),
+        "-B", str(build),
+        f"-DCMAKE_INSTALL_PREFIX={prefix}",
+        "-DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins",
+    )
+    _run(cmake, "--build", str(build), "--parallel")
+    _run(cmake, "--install", str(build))
+    if not plugin.is_file():
+        raise RuntimeError(
+            f"KWin effect собрался, но библиотека не найдена: {plugin}"
+        )
+
+    # Native effects are Qt plugins, so make the per-user plugin directory
+    # visible to KWin at the next Plasma login.
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    env_dir = config_home / "plasma-workspace/env"
+    env_dir.mkdir(parents=True, exist_ok=True)
+    env_script = env_dir / "atom-kwin-plugin-path.sh"
+    plugin_root = str(prefix / "lib/qt6/plugins")
+    env_script.write_text(
+        "# Add Atom's per-user native KWin plugin directory.\\n"
+        f'export QT_PLUGIN_PATH="{plugin_root}\\u0024{{QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}}"\\n',
+        encoding="utf-8",
+    )
+    env_script.chmod(0o644)
+
+    # The old QML SceneEffect and its file-read workaround are no longer used.
+    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    shutil.rmtree(data_home / "kwin/effects/atom-kde", ignore_errors=True)
+    old_env_script = env_dir / "atom-qml-file-read.sh"
+    old_env_script.unlink(missing_ok=True)
 
     _run(
         config,
-        "--file",
-        "kwinrc",
-        "--group",
-        "Plugins",
-        "--key",
-        "atom-kdeEnabled",
-        "false",
+        "--file", "kwinrc",
+        "--group", "Effect-atom-kde",
+        "--key", "RuntimePath",
+        str(runtime),
     )
-    # Unload immediately if the old effect is currently active, then apply
-    # the disabled setting. The effect must never be allowed to grab input.
     _run(
+        config,
+        "--file", "kwinrc",
+        "--group", "Plugins",
+        "--key", "atom-kdeEnabled",
+        "true",
+    )
+
+    loaded = _run(
         dbus,
         "org.kde.KWin",
         "/Effects",
-        "org.kde.kwin.Effects.unloadEffect",
+        "org.kde.kwin.Effects.loadEffect",
         "atom-kde",
     )
-    _run(dbus, "org.kde.KWin", "/KWin", "reconfigure")
-
-    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-    shutil.rmtree(data_home / "kwin/effects/atom-kde", ignore_errors=True)
-    raise RuntimeError(
-        "KDE renderer временно отключён: старый SceneEffect перехватывает "
-        "мышь и клавиатуру. Нужен нативный KWin effect без захвата ввода; "
-        "безопасный режим оставляет Plasma управляемой."
-    )
+    if loaded.lower() not in {"true", "1"}:
+        raise RuntimeError(
+            "Нативный Atom effect установлен. Полностью выйди из Plasma и войди "
+            "снова, чтобы KWin увидел пользовательский Qt-плагин; затем запусти atom -kde."
+        )
 
 
 def build_bspwm_renderer():
