@@ -393,10 +393,17 @@ private:
                     continue;
 
                 const float inv = 1.0f / std::max(total, 0.001f);
-                const float shade = total < RimCutoff ? 1.22f : 0.72f;
-                const int r = int(clamp01(red * inv * shade) * 255.0f);
-                const int g = int(clamp01(green * inv * shade) * 255.0f);
-                const int b = int(clamp01(blue * inv * shade) * 255.0f);
+                const float mixedR = red * inv;
+                const float mixedG = green * inv;
+                const float mixedB = blue * inv;
+                const float luminance = 0.2126f * mixedR + 0.7152f * mixedG + 0.0722f * mixedB;
+                const float tintR = (luminance + (mixedR - luminance) * 0.84f) * 0.92f;
+                const float tintG = (luminance + (mixedG - luminance) * 0.84f) * 0.92f;
+                const float tintB = (luminance + (mixedB - luminance) * 0.84f) * 0.92f;
+                const float shade = total < RimCutoff ? 1.0f : 0.74f;
+                const int r = int(clamp01(tintR * shade) * 255.0f);
+                const int g = int(clamp01(tintG * shade) * 255.0f);
+                const int b = int(clamp01(tintB * shade) * 255.0f);
                 line[x] = qRgba(r, g, b, 255);
             }
         }
