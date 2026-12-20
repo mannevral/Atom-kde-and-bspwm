@@ -99,6 +99,14 @@ def install_kde_effect(runtime):
         "true",
     )
 
+    # Reload so an already-running older plugin cannot remain mapped.
+    _run(
+        dbus,
+        "org.kde.KWin",
+        "/Effects",
+        "org.kde.kwin.Effects.unloadEffect",
+        "atom-kde",
+    )
     loaded = _run(
         dbus,
         "org.kde.KWin",
