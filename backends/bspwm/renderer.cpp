@@ -212,7 +212,7 @@ std::vector<Node> collect(Display* display, Window root, Window overlay,
         node.geometry = item.geometry;
         node.cx = item.geometry.cx();
         node.cy = item.geometry.cy();
-        node.radius = std::min(230.0, std::min(item.geometry.w, item.geometry.h) * .30);
+        node.radius = std::min(230.0, std::min(item.geometry.w, item.geometry.h) * .40);
         node.stackingIndex = int(wi);
         node.seed = float(std::hash<std::string>{}(node.title) % 100000U);
         const auto color = nodeColors.find(node.title);
@@ -405,9 +405,13 @@ void updateDrops(std::vector<Node>& nodes, float phase) {
             float(node.geometry.w), float(node.geometry.h));
         const double originalX = node.geometry.cx();
         const double originalY = node.geometry.cy();
+        const float baseRadius = std::min(230.f,
+            float(std::min(node.geometry.w, node.geometry.h)) * .30f);
+        const float sizeScale = float(node.radius) / std::max(baseRadius, 1.f);
         for (auto& drop : node.drops) {
-            drop.x = float(node.cx + (drop.x - originalX) * node.stretchX);
-            drop.y = float(node.cy + (drop.y - originalY) * node.stretchY);
+            drop.x = float(node.cx + (drop.x - originalX) * node.stretchX * sizeScale);
+            drop.y = float(node.cy + (drop.y - originalY) * node.stretchY * sizeScale);
+            drop.r *= sizeScale;
         }
     }
 }
@@ -512,6 +516,39 @@ void renderField(cairo_t* cr, const std::vector<Node>& nodes,
     cairo_paint(cr);
     cairo_restore(cr);
     cairo_surface_destroy(field);
+}
+
+void updateOverlayShape(Display* display, Window overlay, int screenWidth, int screenHeight,
+                        const std::vector<Node>& nodes, const std::vector<Bridge>& bridges) {
+    std::vector<XRectangle> regions;
+    regions.reserve(nodes.size() + bridges.size());
+    auto add = [&](double left, double top, double right, double bottom) {
+        const int x0 = std::clamp(int(std::floor(left)), 0, screenWidth);
+        const int y0 = std::clamp(int(std::floor(top)), 0, screenHeight);
+        const int x1 = std::clamp(int(std::ceil(right)), 0, screenWidth);
+        const int y1 = std::clamp(int(std::ceil(bottom)), 0, screenHeight);
+        if (x1 <= x0 || y1 <= y0) return;
+        XRectangle rect{};
+        rect.x = short(x0);
+        rect.y = short(y0);
+        rect.width = unsigned short(std::min(x1 - x0, 65535));
+        rect.height = unsigned short(std::min(y1 - y0, 65535));
+        regions.push_back(rect);
+    };
+
+    for (const auto& node : nodes) {
+        const double reach = node.radius * 2.0;
+        add(node.cx - reach, node.cy - reach, node.cx + reach, node.cy + reach);
+    }
+    for (const auto& bridge : bridges) {
+        const double reach = bridge.radius * .7 + PixelSize * 3;
+        add(std::min(bridge.ax, bridge.ax + bridge.dx) - reach,
+            std::min(bridge.ay, bridge.ay + bridge.dy) - reach,
+            std::max(bridge.ax, bridge.ax + bridge.dx) + reach,
+            std::max(bridge.ay, bridge.ay + bridge.dy) + reach);
+    }
+    XShapeCombineRectangles(display, overlay, ShapeBounding, 0, 0,
+        regions.empty() ? nullptr : regions.data(), int(regions.size()), ShapeSet, Unsorted);
 }
 
 bool compositorAvailable(Display* display, int screen) {
@@ -635,6 +672,7 @@ int main(int argc, char** argv) {
         updateGroups(nodes, displayedColors);
         updateDrops(nodes, phase);
         auto bridges = makeBridges(nodes);
+        updateOverlayShape(display, overlay, screenWidth, screenHeight, nodes, bridges);
         const Rect bounds = fieldBounds(nodes, bridges);
 
         // Clear only the overlay surface to transparent. The desktop itself is
