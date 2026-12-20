@@ -182,11 +182,11 @@ class AtomProtocolTests(unittest.TestCase):
         from atom_runtime.atom import main
 
         with (
-            patch("sys.argv", ["atom", "-c", "синий"]),
+            patch("sys.argv", ["atom", "-hyprland", "-c", "синий"]),
             patch("atom_runtime.atom.client", return_value=0) as client,
         ):
             self.assertEqual(main(), 0)
-            client.assert_called_once_with("#0000ff")
+            client.assert_called_once_with("#0000ff", "hyprland")
         for value in ("redd", "#12345678", "#gg0011"):
             with self.assertRaises(argparse.ArgumentTypeError):
                 color_value(value)
