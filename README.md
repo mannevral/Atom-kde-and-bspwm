@@ -107,7 +107,6 @@ atom -hyprland
 
 The KDE backend is currently disabled because of its mouse/keyboard input
 capture bug. Its safety fallback prevents Plasma from becoming unresponsive.
-```
 
 To give neighboring cores different colors, use separate windows:
 
