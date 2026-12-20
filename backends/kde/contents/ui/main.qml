@@ -64,7 +64,10 @@ SceneEffect {
                 y: targetWindow.frameGeometry.y - SceneView.screen.geometry.y
                 width: targetWindow.frameGeometry.width
                 height: targetWindow.frameGeometry.height
-                visible: !targetWindow.minimized && !targetWindow.deleted && targetWindow.onCurrentDesktop
+                visible: !targetWindow.minimized && !targetWindow.deleted &&
+                         targetWindow.output === SceneView.screen &&
+                         (targetWindow.onAllDesktops || targetWindow.desktops.length === 0 ||
+                          targetWindow.desktops.indexOf(Workspace.currentDesktop) >= 0)
 
                 WindowThumbnail {
                     anchors.fill: parent
@@ -98,7 +101,10 @@ SceneEffect {
                 const nodes = [];
                 for (let i = 0; i < scene.windowRefs.length; ++i) {
                     const w = scene.windowRefs[i];
-                    if (!w || w.minimized || w.deleted || !w.captionNormal.startsWith("Atom:"))
+                    if (!w || w.minimized || w.deleted || w.output !== SceneView.screen ||
+                        !(w.onAllDesktops || w.desktops.length === 0 ||
+                          w.desktops.indexOf(Workspace.currentDesktop) >= 0) ||
+                        !w.captionNormal.startsWith("Atom:"))
                         continue;
                     const rect = w.frameGeometry;
                     if (rect.x + rect.width < SceneView.screen.geometry.x ||
