@@ -9,7 +9,7 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
-find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui Widgets)
 find_package(KF6CoreAddons REQUIRED)
 find_package(KWin REQUIRED COMPONENTS kwin)
 
@@ -26,5 +26,6 @@ target_link_libraries(atomkwin PRIVATE
     KWin::kwin
     Qt6::Core
     Qt6::Gui
+    Qt6::Widgets
     KF6::CoreAddons
 )
