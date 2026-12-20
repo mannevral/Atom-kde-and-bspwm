@@ -1,15 +1,15 @@
 # KDE Plasma Wayland renderer
 
 Atom is installed as a KWin declarative scene effect. KWin supplies the window
-model and thumbnails; the effect draws the Atom field in the compositor scene.
-This avoids a foreign always-on-top Wayland window.
+model, window thumbnails, output geometry, and desktop state. The effect redraws
+the desktop scene and renders the Atom field in the compositor scene; it does
+not create a foreign always-on-top Wayland window.
 
-The package is installed and enabled by `atom -kde`. To install manually:
+Run `atom -kde` from a local terminal. The launcher installs the effect into
+`~/.local/share/kwin/effects/atom-kde`, substitutes the current runtime-state
+path into its QML, enables it in `kwinrc`, and asks KWin to reload its
+configuration.
 
-```sh
-kpackagetool6 --type KWin/Effect --install backends/kde
-kwriteconfig6 --file kwinrc --group Plugins --key atom-kdeEnabled true
-qdbus6 org.kde.KWin /KWin reconfigure
-```
-
-The effect is implemented with the public KWin QML effect API.
+The effect uses the public KWin QML API (`SceneEffect`, `WindowModel`,
+`WindowThumbnail`, and `DesktopBackground`). It is a separate Qt Quick
+renderer and does not share the Hyprland OpenGL shader.
