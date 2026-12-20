@@ -12,6 +12,7 @@
 #include <core/renderviewport.h>
 
 #include <QColor>
+#include <QHash>
 #include <QRectF>
 #include <QFile>
 #include <QImage>
