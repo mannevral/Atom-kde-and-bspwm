@@ -224,8 +224,6 @@ int main(int argc, char** argv) {
         cairo_surface_flush(surface);
         XRaiseWindow(display, overlay);
         XFlush(display);
-        if (state) json_object_put(state);
-
         const bool hasTokens = tokens && json_object_is_type(tokens, json_type_array) &&
                                json_object_array_length(tokens) > 0;
         if (state) json_object_put(state);
