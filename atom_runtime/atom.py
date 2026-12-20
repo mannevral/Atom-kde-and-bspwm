@@ -240,7 +240,7 @@ def stop_legacy(folder, identity):
 
 def background(folder):
     # Keep the terminal's own background; Atom draws only its floating lava.
-    return "\\033[49m"
+    return "\033[49m"
 
 
 def wait_for_service(folder, launcher, stopping):
