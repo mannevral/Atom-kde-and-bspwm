@@ -34,6 +34,18 @@ def install_kde_effect(runtime):
     (package / "metadata.json").write_text(metadata.read_text())
     (ui / "main.qml").write_text(qml_text)
 
+    # KWin disables XMLHttpRequest file:// reads unless this variable is
+    # present in its environment. Plasma sources these scripts at login.
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    env_dir = config_home / "plasma-workspace/env"
+    env_dir.mkdir(parents=True, exist_ok=True)
+    env_script = env_dir / "atom-qml-file-read.sh"
+    env_script.write_text(
+        "# Allow Atom's KWin effect to read its local compositor state.\\n"
+        "export QML_XHR_ALLOW_FILE_READ=1\\n"
+    )
+    env_script.chmod(0o644)
+
     config = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig")
     if not config:
         raise RuntimeError("не найден kwriteconfig6 для включения KWin effect")
