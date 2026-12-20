@@ -1,13 +1,16 @@
 # Working on Atom
 
-`bin/atom` is the entry point. The Python runtime starts the palette worker and
-keeps terminal clients registered through file locks. Mutable colors use separate
-atomic JSON files so an update cannot replace a client's lock.
+`bin/atom` is the entry point. `atom_runtime/backend.py` selects a backend before
+any compositor-specific module is imported. The Python runtime starts the palette
+worker and keeps terminal clients registered through file locks. Mutable colors
+use separate atomic JSON files so an update cannot replace a client's lock.
 
-`atom/compositor.cpp` owns the Hyprland hooks and OpenGL resources. `FrameBuilder`
-prepares the shader inputs; `interaction.hpp` handles contacts, mixing and volume
-exchange. `state.hpp` validates worker snapshots before applying them. The QML
-files publish the live Qt palette and motion preference.
+Each backend owns its renderer:
+- `atom/compositor.cpp` is the original Hyprland plugin and OpenGL field.
+- `backends/kde/` is the KWin declarative scene effect.
+- `backends/bspwm/renderer.cpp` is the independent X11/Cairo overlay.
+
+The backends share the lease and palette-state protocol, not the rendering code.
 
 Run the tests without loading a plugin into your desktop:
 
