@@ -72,7 +72,7 @@ sudo pacman -S --needed gcc pkgconf cairo libx11 libxrender libxext json-c
 Для KDE также нужны CMake, Extra CMake Modules, Qt 6 и заголовки установленной версии KWin:
 
 ```sh
-sudo pacman -S --needed cmake extra-cmake-modules qt6-base kwin
+sudo pacman -S --needed cmake extra-cmake-modules qt6-base kwin vulkan-headers
 ```
 
 Для Hyprland нужны сам Hyprland, его заголовки разработки и json-c:
