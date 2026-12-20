@@ -41,8 +41,8 @@ def install_kde_effect(runtime):
     env_dir.mkdir(parents=True, exist_ok=True)
     env_script = env_dir / "atom-qml-file-read.sh"
     env_script.write_text(
-        "# Allow Atom's KWin effect to read its local compositor state.\\n"
-        "export QML_XHR_ALLOW_FILE_READ=1\\n"
+        "# Allow Atom's KWin effect to read its local compositor state.\n"
+        "export QML_XHR_ALLOW_FILE_READ=1\n"
     )
     env_script.chmod(0o644)
 
