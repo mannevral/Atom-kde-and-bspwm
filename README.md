@@ -92,17 +92,21 @@ to choose another location.
 
 The bspwm renderer is compiled on first launch and cached. The Hyprland plugin
 is also built automatically; to prebuild it, run `./bin/atom -hyprland --build`.
-For KDE, Atom installs its user KWin effect under
-`~/.local/share/kwin/effects/atom-kde` and enables it in KWin.
+The KDE backend is temporarily disabled: the previous KWin `SceneEffect`
+intercepted input. `atom -kde` safely disables the old effect and reports the
+reason; do not enable it manually in KWin settings.
 
 ## Use
 
 Start with `atom` for automatic backend detection, or force a backend:
 
 ```sh
-atom -kde
 atom -bspwm
 atom -hyprland
+```
+
+The KDE backend is currently disabled because of its mouse/keyboard input
+capture bug. Its safety fallback prevents Plasma from becoming unresponsive.
 ```
 
 To give neighboring cores different colors, use separate windows:
