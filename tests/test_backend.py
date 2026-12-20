@@ -60,7 +60,7 @@ class BackendDetectionTests(unittest.TestCase):
     def test_kde_installer_builds_native_effect_and_sets_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)
-            plugin = home / ".local/lib/qt6/plugins/kwin/effects/plugins/atomkwin.so"
+            plugin = home / ".local/lib/qt6/plugins/kwin/effects/plugins/atom-kde.so"
             old_package = home / "data/kwin/effects/atom-kde"
             old_package.mkdir(parents=True)
             (old_package / "legacy.qml").write_text("legacy")
