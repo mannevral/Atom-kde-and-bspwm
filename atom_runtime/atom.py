@@ -13,6 +13,7 @@ import termios
 import time
 import tty
 
+from .backend import resolve_backend
 from .colors import color_value, next_theme_role
 from .session import (
     ClientLease,
@@ -296,6 +297,19 @@ def main():
     parser = argparse.ArgumentParser(
         description="Atom — связанные пиксельные ядра. Выход: Q / Esc / Ctrl+C."
     )
+    backend_group = parser.add_mutually_exclusive_group()
+    backend_group.add_argument(
+        "-hyprland", dest="backend", action="store_const", const="hyprland",
+        help="использовать рендер Hyprland",
+    )
+    backend_group.add_argument(
+        "-kde", dest="backend", action="store_const", const="kde",
+        help="использовать рендер KDE Plasma Wayland",
+    )
+    backend_group.add_argument(
+        "-bspwm", dest="backend", action="store_const", const="bspwm",
+        help="использовать рендер bspwm/X11",
+    )
     parser.add_argument("--overlay", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--watch", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
@@ -312,6 +326,12 @@ def main():
     )
     args = parser.parse_args()
     try:
+        backend = resolve_backend(args.backend)
+        if backend != "hyprland":
+            raise RuntimeError(
+                f"backend {backend} выбран корректно, но его отдельный рендер "
+                "ещё находится в разработке"
+            )
         if args.build:
             from .atom_compositor import build
 
