@@ -102,7 +102,7 @@ void drawNode(cairo_t* cr, const Node& n, double phase) {
     cairo_pattern_add_color_stop_rgba(gradient, 0.82, n.r * 0.82, n.g * 0.82, n.b * 0.82, 0.55);
     cairo_pattern_add_color_stop_rgba(gradient, 1.0, n.r, n.g, n.b, 0.0);
     cairo_set_source(cr, gradient);
-    cairo_arc(cr, n.cx, n.cy, radius, 0, 2 * M_PI);
+    cairo_arc(cr, n.cx, n.cy, radius, 0, 6.283185307179586);
     cairo_fill(cr);
     cairo_pattern_destroy(gradient);
 }
@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
     XVisualInfo templateInfo{};
     templateInfo.screen = screen;
     templateInfo.depth = 32;
-    templateInfo.class = TrueColor;
+    templateInfo.c_class = TrueColor;
     int visualCount = 0;
     XVisualInfo* visuals = XGetVisualInfo(display, VisualScreenMask | VisualDepthMask |
                                           VisualClassMask, &templateInfo, &visualCount);
