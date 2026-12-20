@@ -12,7 +12,6 @@
 #include <core/renderviewport.h>
 
 #include <QColor>
-#include <QHash>
 #include <QRectF>
 #include <QFile>
 #include <QImage>
@@ -21,12 +20,12 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QSet>
-#include <QVector4D>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 using namespace std::chrono_literals;
 
@@ -79,15 +78,6 @@ struct BlendState
 float clamp01(float value)
 {
     return std::clamp(value, 0.0f, 1.0f);
-}
-
-QColor scaleColor(const QColor &color, float factor)
-{
-    return QColor::fromRgbF(
-        clamp01(float(color.redF()) * factor),
-        clamp01(float(color.greenF()) * factor),
-        clamp01(float(color.blueF()) * factor),
-        1.0);
 }
 
 QColor mixColor(const QColor &a, const QColor &b, float t)
@@ -294,7 +284,6 @@ private:
             float dx = 0.0f;
             float dy = 0.0f;
             float spanSquared = 0.0f;
-            float reach = 0.0f;
             float strength = 0.0f;
             float radius = 0.0f;
         };
@@ -323,7 +312,7 @@ private:
                 if (span >= reach)
                     continue;
                 bridges.push_back({
-                    i, j, dx, dy, spanSquared, reach,
+                    i, j, dx, dy, spanSquared,
                     clamp01(1.0f - span / reach),
                     float(std::min(a.radius, b.radius))
                 });
