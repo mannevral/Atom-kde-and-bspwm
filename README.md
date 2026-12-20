@@ -45,7 +45,7 @@ each core stays centered in its own window.
 Atom has three independent renderers:
 
 - **Hyprland** — the original native OpenGL compositor plugin.
-- **KDE Plasma Wayland** — a dedicated KWin effect that reads window geometry from KWin.
+- **KDE Plasma Wayland** — temporarily disabled. The previous `SceneEffect` intercepted mouse and keyboard input; a passive native renderer is still being developed.
 - **bspwm/X11** — a standalone X11/Cairo overlay that tracks Atom window titles and geometry.
 
 Run `atom` for automatic backend detection, or force one with `-hyprland`,
