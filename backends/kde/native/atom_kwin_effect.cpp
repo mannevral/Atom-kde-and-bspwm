@@ -594,12 +594,22 @@ private:
                 const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
                 for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
                     EffectWindow *above = stacking[wi];
-                    if (above && !above->isDeleted() && !above->isHidden() &&
-                        !above->isMinimized() && above->opacity() >= 0.01) {
-                        const auto aboveFrame = above->frameGeometry();
-                        visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
-                                                 aboveFrame.width(), aboveFrame.height()));
-                    }
+                    if (!above || above->isDeleted() || above->isHidden() ||
+                        above->isMinimized() || above->opacity() < 0.01)
+                        continue;
+
+                    // Atom terminals participating in the lava network must not
+                    // erase the bridge corridor. With three or more terminals,
+                    // clipping against every higher Atom window cuts the strands
+                    // at intermediate nodes and leaves isolated blobs.
+                    const QString aboveTitle = above->caption();
+                    if (aboveTitle.startsWith(QStringLiteral("Atom:")) &&
+                        m_tokens.contains(aboveTitle))
+                        continue;
+
+                    const auto aboveFrame = above->frameGeometry();
+                    visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
+                                             aboveFrame.width(), aboveFrame.height()));
                 }
                 bridges.push_back({
                     i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
