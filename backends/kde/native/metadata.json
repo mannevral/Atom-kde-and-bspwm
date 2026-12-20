@@ -1,0 +1,15 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "mannevral"
+      }
+    ],
+    "Category": "Appearance",
+    "Description": "Pixel-art liquid Atom fields between terminal windows",
+    "EnabledByDefault": false,
+    "Id": "atom-kde",
+    "License": "MIT",
+    "Name": "Atom"
+  }
+}
