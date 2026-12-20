@@ -22,11 +22,14 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QSet>
+#include <QRegion>
+#include <QLineF>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <numeric>
 #include <memory>
 #include <vector>
 
@@ -36,7 +39,8 @@ namespace KWin
 {
 namespace
 {
-constexpr int PixelSize = 6;
+constexpr int PixelSize = 7;
+constexpr qreal MagnetRange = 420.0;
 constexpr float FieldCutoff = 1.0f;
 constexpr float RimCutoff = 1.65f;
 
@@ -47,6 +51,11 @@ struct Node
     QPointF center;
     float radius = 0.0f;
     QColor color;
+    QColor baseColor;
+    QRegion visibleRegion;
+    int stackingIndex = 0;
+    float stretchX = 1.0f;
+    float stretchY = 1.0f;
     uint seed = 0;
 };
 
@@ -108,13 +117,13 @@ public:
         m_runtimePath = config.readEntry("RuntimePath", QString());
         readState();
 
-        m_stateTimer.setInterval(100ms);
+        m_stateTimer.setInterval(250ms);
         connect(&m_stateTimer, &QTimer::timeout, this, [this] {
             readState();
         });
         m_stateTimer.start();
 
-        m_frameTimer.setInterval(16ms);
+        m_frameTimer.setInterval(33ms);
         connect(&m_frameTimer, &QTimer::timeout, this, [this] {
             rebuildNodes();
             if (m_nodes.isEmpty() || m_reducedMotion)
@@ -159,12 +168,15 @@ public:
             viewport.renderRect().width(),
             viewport.renderRect().height());
 
-        const int width = std::max(1, int(std::ceil(renderRect.width() / PixelSize)));
-        const int height = std::max(1, int(std::ceil(renderRect.height() / PixelSize)));
+        const QRectF fieldRect = fieldBounds().intersected(renderRect);
+        if (fieldRect.isEmpty())
+            return true;
+        const int width = std::max(1, int(std::ceil(fieldRect.width() / PixelSize)));
+        const int height = std::max(1, int(std::ceil(fieldRect.height() / PixelSize)));
         QImage field(width, height, QImage::Format_ARGB32_Premultiplied);
         field.fill(Qt::transparent);
 
-        renderField(field, renderRect);
+        renderField(field, fieldRect);
 
         if (!m_context) {
             if (auto *context = EglContext::currentContext())
@@ -185,11 +197,11 @@ public:
 
         auto shader = ShaderManager::instance()->pushShader(ShaderTrait::MapTexture);
         QMatrix4x4 matrix = viewport.projectionMatrix();
-        matrix.translate(renderRect.x() * viewport.scale(),
-                         renderRect.y() * viewport.scale());
+        matrix.translate(fieldRect.x() * viewport.scale(),
+                         fieldRect.y() * viewport.scale());
         shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, matrix);
-        m_texture->render(QSizeF(renderRect.width() * viewport.scale(),
-                                 renderRect.height() * viewport.scale()));
+        m_texture->render(QSizeF(fieldRect.width() * viewport.scale(),
+                                 fieldRect.height() * viewport.scale()));
         ShaderManager::instance()->popShader();
         return true;
     }
@@ -263,7 +275,8 @@ private:
     {
         QList<Node> next;
         const auto windows = effects->stackingOrder();
-        for (EffectWindow *window : windows) {
+        for (int wi = 0; wi < windows.size(); ++wi) {
+            EffectWindow *window = windows[wi];
             if (!window || window->isDeleted() || window->isHidden() ||
                 window->isMinimized() || window->isDesktop() || window->isDock() ||
                 !window->isOnCurrentDesktop() || window->opacity() < 0.01)
@@ -283,16 +296,149 @@ private:
             node.geometry = geometry;
             node.center = geometry.center();
             node.radius = std::min(230.0, std::min(geometry.width(), geometry.height()) * 0.30);
-            node.color = colorForValue(m_nodeColors.value(title).toString(QStringLiteral("theme")));
-            const uint seed = qHash(title) % 100000U;
-            node.seed = seed;
+            node.baseColor = colorForValue(m_nodeColors.value(title).toString(QStringLiteral("theme")));
+            node.color = m_displayColors.value(title, node.baseColor);
+            node.stackingIndex = wi;
+            node.seed = qHash(title) % 100000U;
             next.push_back(std::move(node));
         }
 
-        const bool changed = next.size() != m_nodes.size();
+        QVector<QPointF> pullTargets(next.size());
+        QVector<float> pullWeights(next.size(), 0.0f);
+        QVector<int> left(next.size(), 0), right(next.size(), 0);
+        QVector<int> up(next.size(), 0), down(next.size(), 0);
+        std::vector<int> parent(size_t(next.size()));
+        std::iota(parent.begin(), parent.end(), 0);
+        auto root = [&](int v) {
+            while (parent[size_t(v)] != v) {
+                parent[size_t(v)] = parent[size_t(parent[size_t(v)])];
+                v = parent[size_t(v)];
+            }
+            return v;
+        };
+        std::vector<float> componentStrength(size_t(next.size()), 0.0f);
+
+        // Closest frame-edge points drive the attraction, not terminal centers.
+        for (int i = 0; i < next.size(); ++i) {
+            for (int j = i + 1; j < next.size(); ++j) {
+                const QRectF a = next[i].geometry;
+                const QRectF b = next[j].geometry;
+                const QPointF pa(std::clamp(b.center().x(), a.left(), a.right()),
+                                 std::clamp(b.center().y(), a.top(), a.bottom()));
+                const QPointF pb(std::clamp(a.center().x(), b.left(), b.right()),
+                                 std::clamp(a.center().y(), b.top(), b.bottom()));
+                const QPointF delta = pb - pa;
+                const float gap = float(std::hypot(delta.x(), delta.y()));
+                if (gap >= MagnetRange)
+                    continue;
+
+                const float strength = clamp01(1.0f - gap / float(MagnetRange));
+                const QPointF direction = gap > 0.5f ? delta / gap : QPointF(0.0, 0.0);
+                const QPointF targetA = pa - direction * (next[i].radius * 0.36);
+                const QPointF targetB = pb + direction * (next[j].radius * 0.36);
+                pullTargets[i] += targetA * strength;
+                pullTargets[j] += targetB * strength;
+                pullWeights[i] += strength;
+                pullWeights[j] += strength;
+
+                if (delta.x() < -1.0) left[i]++, right[j]++;
+                if (delta.x() > 1.0) right[i]++, left[j]++;
+                if (delta.y() < -1.0) up[i]++, down[j]++;
+                if (delta.y() > 1.0) down[i]++, up[j]++;
+
+                int ri = root(i), rj = root(j);
+                if (ri != rj) parent[size_t(rj)] = ri;
+                const int component = root(i);
+                componentStrength[size_t(component)] =
+                    std::max(componentStrength[size_t(component)], strength);
+            }
+        }
+
+        for (int i = 0; i < next.size(); ++i) {
+            if (pullWeights[i] > 0.0f) {
+                const QPointF target = pullTargets[i] / pullWeights[i];
+                const float amount = clamp01(pullWeights[i] / 1.35f);
+                next[i].center = next[i].center * (1.0 - amount) + target * amount;
+            }
+            if (left[i] && right[i]) {
+                next[i].stretchX = 1.42f;
+                next[i].stretchY = 0.76f;
+            } else if (up[i] && down[i]) {
+                next[i].stretchX = 0.76f;
+                next[i].stretchY = 1.42f;
+            }
+        }
+
+        // Blend the full connected group. The cached color eases toward the
+        // group average over successive frames, so the cores visibly mix.
+        std::vector<std::array<int, 3>> sums(size_t(next.size()), {0, 0, 0});
+        std::vector<int> counts(size_t(next.size()), 0);
+        for (int i = 0; i < next.size(); ++i) {
+            const int r = root(i);
+            sums[size_t(r)][0] += next[i].baseColor.red();
+            sums[size_t(r)][1] += next[i].baseColor.green();
+            sums[size_t(r)][2] += next[i].baseColor.blue();
+            counts[size_t(r)]++;
+        }
+        for (int i = 0; i < next.size(); ++i) {
+            const int r = root(i);
+            QColor target = next[i].baseColor;
+            if (counts[size_t(r)] > 1) {
+                const auto &sum = sums[size_t(r)];
+                const QColor average(sum[0] / counts[size_t(r)],
+                                     sum[1] / counts[size_t(r)],
+                                     sum[2] / counts[size_t(r)]);
+                target = mixColor(target, average, componentStrength[size_t(r)] * 0.88f);
+            }
+            const QColor previous = m_displayColors.value(next[i].title, next[i].baseColor);
+            next[i].color = mixColor(previous, target, 0.10f);
+            m_displayColors.insert(next[i].title, next[i].color);
+        }
+
+        // The effect composites after the scene, so mask each core against
+        // every window above its owning terminal in KWin's stacking order.
+        for (Node &node : next) {
+            const qreal reach = node.radius * 1.75;
+            node.visibleRegion = QRegion(QRectF(node.center.x() - reach,
+                                                node.center.y() - reach,
+                                                reach * 2.0, reach * 2.0).toAlignedRect());
+            for (int wi = node.stackingIndex + 1; wi < windows.size(); ++wi) {
+                EffectWindow *above = windows[wi];
+                if (!above || above->isDeleted() || above->isHidden() ||
+                    above->isMinimized() || above->opacity() < 0.01)
+                    continue;
+                node.visibleRegion -= above->frameGeometry().toRect();
+            }
+        }
+
+        bool changed = next.size() != m_nodes.size();
+        if (!changed) {
+            for (int i = 0; i < next.size(); ++i) {
+                if (next[i].title != m_nodes[i].title ||
+                    QLineF(next[i].center, m_nodes[i].center).length() > 1.0 ||
+                    next[i].color != m_nodes[i].color) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
         m_nodes = std::move(next);
         if (changed)
             effects->addRepaintFull();
+    }
+
+    QRectF fieldBounds() const
+    {
+        QRectF bounds;
+        bool first = true;
+        for (const Node &node : m_nodes) {
+            const qreal reach = node.radius * 1.85;
+            const QRectF area(node.center.x() - reach, node.center.y() - reach,
+                              reach * 2.0, reach * 2.0);
+            bounds = first ? area : bounds.united(area);
+            first = false;
+        }
+        return bounds;
     }
 
     void renderField(QImage &image, const QRectF &renderRect) const
@@ -306,15 +452,22 @@ private:
             float spanSquared = 0.0f;
             float strength = 0.0f;
             float radius = 0.0f;
+            QRegion visibleRegion;
         };
 
         std::vector<std::array<AtomLava::Drop, AtomLava::count>> nodeDrops;
         nodeDrops.reserve(size_t(m_nodes.size()));
         for (const Node &node : m_nodes) {
-            nodeDrops.push_back(AtomLava::cluster(
+            auto drops = AtomLava::cluster(
                 float(node.seed), m_phase,
                 float(node.geometry.x()), float(node.geometry.y()),
-                float(node.geometry.width()), float(node.geometry.height())));
+                float(node.geometry.width()), float(node.geometry.height()));
+            const QPointF originalCenter = node.geometry.center();
+            for (auto &drop : drops) {
+                drop.x = float(node.center.x()) + (drop.x - float(originalCenter.x())) * node.stretchX;
+                drop.y = float(node.center.y()) + (drop.y - float(originalCenter.y())) * node.stretchY;
+            }
+            nodeDrops.push_back(std::move(drops));
         }
 
         std::vector<Bridge> bridges;
@@ -331,10 +484,21 @@ private:
                 const float reach = float(a.radius + b.radius + 150.0);
                 if (span >= reach)
                     continue;
+                QRegion visible(QRectF(std::min(a.center.x(), b.center.x()) - 180.0,
+                                       std::min(a.center.y(), b.center.y()) - 180.0,
+                                       std::abs(dx) + 360.0, std::abs(dy) + 360.0).toAlignedRect());
+                const auto stacking = effects->stackingOrder();
+                const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
+                for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
+                    EffectWindow *above = stacking[wi];
+                    if (above && !above->isDeleted() && !above->isHidden() &&
+                        !above->isMinimized() && above->opacity() >= 0.01)
+                        visible -= above->frameGeometry().toRect();
+                }
                 bridges.push_back({
                     i, j, dx, dy, spanSquared,
                     clamp01(1.0f - span / reach),
-                    float(std::min(a.radius, b.radius))
+                    float(std::min(a.radius, b.radius)), visible
                 });
             }
         }
@@ -355,7 +519,8 @@ private:
                     const Node &node = m_nodes[ni];
                     const float reach = float(node.radius * 1.55);
                     if (std::abs(px - float(node.center.x())) > reach ||
-                        std::abs(py - float(node.center.y())) > reach)
+                        std::abs(py - float(node.center.y())) > reach ||
+                        !node.visibleRegion.contains(QPoint(int(px), int(py))))
                         continue;
 
                     for (const AtomLava::Drop &drop : nodeDrops[size_t(ni)]) {
@@ -370,6 +535,8 @@ private:
                 }
 
                 for (const Bridge &bridge : bridges) {
+                    if (!bridge.visibleRegion.contains(QPoint(int(px), int(py))))
+                        continue;
                     const Node &a = m_nodes[bridge.a];
                     const Node &b = m_nodes[bridge.b];
                     const float t = clamp01(((px - float(a.center.x())) * bridge.dx +
@@ -420,6 +587,7 @@ private:
         {QStringLiteral("foreground"), QColor("#fcfcfc")},
     };
     QList<Node> m_nodes;
+    QHash<QString, QColor> m_displayColors;
     std::shared_ptr<EglContext> m_context;
     std::unique_ptr<GLTexture> m_texture;
     QTimer m_stateTimer;
