@@ -215,8 +215,6 @@ std::vector<Node> collect(Display* display, Window root, Window overlay,
         node.stackingIndex = int(wi);
         node.seed = float(std::hash<std::string>{}(node.title) % 100000U);
         const auto color = nodeColors.find(node.title);
-        const std::string role = color == nodeColors.end() ? "theme" : color->second.r == color->second.r ? "" : "";
-        (void)role;
         if (color == nodeColors.end()) {
             auto accent = palette.find("accent");
             node.baseColor = accent == palette.end() ? Color{} : accent->second;
@@ -252,10 +250,7 @@ void parseColors(json_object* object, std::map<std::string, Color>& output,
     }
 }
 
-std::vector<Bridge> makeBridges(const std::vector<Node>& nodes,
-                                const std::unordered_set<std::string>& tokens,
-                                const std::vector<Occluder>& allWindows) {
-    (void)tokens;
+std::vector<Bridge> makeBridges(const std::vector<Node>& nodes) {
     std::vector<Bridge> bridges;
     for (size_t i = 0; i < nodes.size(); ++i) {
         for (size_t j = i + 1; j < nodes.size(); ++j) {
@@ -271,10 +266,6 @@ std::vector<Bridge> makeBridges(const std::vector<Node>& nodes,
             bridge.spanSquared = spanSquared;
             bridge.strength = float(std::clamp(1.0 - edges.distance / ConnectionRange, 0.0, 1.0));
             bridge.radius = float(std::min(nodes[i].radius, nodes[j].radius));
-            const int lower = std::min(nodes[i].stackingIndex, nodes[j].stackingIndex);
-            for (const auto& window : allWindows) {
-                (void)window;
-            }
             // A bridge is clipped by ordinary windows above the lower terminal.
             for (const auto& occluder : nodes[i].occluders)
                 bridge.occluders.push_back(occluder);
@@ -289,7 +280,6 @@ std::vector<Bridge> makeBridges(const std::vector<Node>& nodes,
                 }
                 if (!duplicate) bridge.occluders.push_back(occluder);
             }
-            (void)lower;
             bridges.push_back(std::move(bridge));
         }
     }
@@ -640,7 +630,7 @@ int main(int argc, char** argv) {
         auto nodes = collect(display, root, overlay, tokens, nodeColors, palette);
         updateGroups(nodes, displayedColors);
         updateDrops(nodes, phase);
-        auto bridges = makeBridges(nodes, tokens, {});
+        auto bridges = makeBridges(nodes);
         const Rect bounds = fieldBounds(nodes, bridges);
 
         // Clear only the overlay surface to transparent. The desktop itself is
