@@ -287,6 +287,49 @@ private:
 
     void renderField(QImage &image, const QRectF &renderRect) const
     {
+        struct Bridge
+        {
+            qsizetype a = 0;
+            qsizetype b = 0;
+            float dx = 0.0f;
+            float dy = 0.0f;
+            float spanSquared = 0.0f;
+            float reach = 0.0f;
+            float strength = 0.0f;
+            float radius = 0.0f;
+        };
+
+        std::vector<std::array<AtomLava::Drop, AtomLava::count>> nodeDrops;
+        nodeDrops.reserve(size_t(m_nodes.size()));
+        for (const Node &node : m_nodes) {
+            nodeDrops.push_back(AtomLava::cluster(
+                float(node.seed), m_phase,
+                float(node.geometry.x()), float(node.geometry.y()),
+                float(node.geometry.width()), float(node.geometry.height())));
+        }
+
+        std::vector<Bridge> bridges;
+        for (qsizetype i = 0; i < m_nodes.size(); ++i) {
+            for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
+                const Node &a = m_nodes[i];
+                const Node &b = m_nodes[j];
+                const float dx = float(b.center.x() - a.center.x());
+                const float dy = float(b.center.y() - a.center.y());
+                const float spanSquared = dx * dx + dy * dy;
+                if (spanSquared < 1.0f)
+                    continue;
+                const float span = std::sqrt(spanSquared);
+                const float reach = float(a.radius + b.radius + 150.0);
+                if (span >= reach)
+                    continue;
+                bridges.push_back({
+                    i, j, dx, dy, spanSquared, reach,
+                    clamp01(1.0f - span / reach),
+                    float(std::min(a.radius, b.radius))
+                });
+            }
+        }
+
         const int width = image.width();
         const int height = image.height();
 
@@ -299,16 +342,14 @@ private:
                 float total = 0.0f;
                 float red = 0.0f, green = 0.0f, blue = 0.0f;
 
-                for (const Node &node : m_nodes) {
-                    const float reach = node.radius * 1.55f;
+                for (qsizetype ni = 0; ni < m_nodes.size(); ++ni) {
+                    const Node &node = m_nodes[ni];
+                    const float reach = float(node.radius * 1.55);
                     if (std::abs(px - float(node.center.x())) > reach ||
                         std::abs(py - float(node.center.y())) > reach)
                         continue;
 
-                    const auto drops = AtomLava::cluster(float(node.seed), m_phase,
-                                                         float(node.geometry.x()), float(node.geometry.y()),
-                                                         float(node.geometry.width()), float(node.geometry.height()));
-                    for (const AtomLava::Drop &drop : drops) {
+                    for (const AtomLava::Drop &drop : nodeDrops[size_t(ni)]) {
                         const float dx = px - drop.x;
                         const float dy = py - drop.y;
                         const float value = potential(drop.r, dx * dx + dy * dy);
@@ -319,37 +360,24 @@ private:
                     }
                 }
 
-                for (qsizetype i = 0; i < m_nodes.size(); ++i) {
-                    const Node &a = m_nodes[i];
-                    for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
-                        const Node &b = m_nodes[j];
-                        const float dx = float(b.center.x() - a.center.x());
-                        const float dy = float(b.center.y() - a.center.y());
-                        const float spanSquared = dx * dx + dy * dy;
-                        if (spanSquared < 1.0f)
-                            continue;
-                        const float span = std::sqrt(spanSquared);
-                        const float reach = a.radius + b.radius + 150.0f;
-                        if (span >= reach)
-                            continue;
-
-                        const float strength = clamp01(1.0f - span / reach);
-                        const float t = clamp01(((px - float(a.center.x())) * dx +
-                                                 (py - float(a.center.y())) * dy) / spanSquared);
-                        const float nearestX = float(a.center.x()) + dx * t;
-                        const float nearestY = float(a.center.y()) + dy * t;
-                        const float perpX = px - nearestX;
-                        const float perpY = py - nearestY;
-                        const float baseRadius = float(std::min(a.radius, b.radius));
-                        const float neck = baseRadius * (0.18f + 0.23f * strength) *
-                                           (0.72f + 0.28f * std::abs(2.0f * t - 1.0f));
-                        const float value = potential(neck, perpX * perpX + perpY * perpY + neck * neck * 0.08f);
-                        total += value;
-                        const QColor color = mixColor(a.color, b.color, t);
-                        red += float(color.redF()) * value;
-                        green += float(color.greenF()) * value;
-                        blue += float(color.blueF()) * value;
-                    }
+                for (const Bridge &bridge : bridges) {
+                    const Node &a = m_nodes[bridge.a];
+                    const Node &b = m_nodes[bridge.b];
+                    const float t = clamp01(((px - float(a.center.x())) * bridge.dx +
+                                             (py - float(a.center.y())) * bridge.dy) /
+                                            bridge.spanSquared);
+                    const float nearestX = float(a.center.x()) + bridge.dx * t;
+                    const float nearestY = float(a.center.y()) + bridge.dy * t;
+                    const float perpX = px - nearestX;
+                    const float perpY = py - nearestY;
+                    const float neck = bridge.radius * (0.18f + 0.23f * bridge.strength) *
+                                       (0.72f + 0.28f * std::abs(2.0f * t - 1.0f));
+                    const float value = potential(neck, perpX * perpX + perpY * perpY + neck * neck * 0.08f);
+                    total += value;
+                    const QColor color = mixColor(a.color, b.color, t);
+                    red += float(color.redF()) * value;
+                    green += float(color.greenF()) * value;
+                    blue += float(color.blueF()) * value;
                 }
 
                 if (total < FieldCutoff)
