@@ -114,10 +114,10 @@ public:
 
         m_frameTimer.setInterval(16ms);
         connect(&m_frameTimer, &QTimer::timeout, this, [this] {
-            if (m_nodes.isEmpty())
+            rebuildNodes();
+            if (m_nodes.isEmpty() || m_reducedMotion)
                 return;
-            if (!m_reducedMotion)
-                m_phase += 0.035f;
+            m_phase += 0.035f;
             effects->addRepaintFull();
         });
         m_frameTimer.start();
@@ -236,6 +236,8 @@ private:
         m_tokens = std::move(tokens);
         m_nodeColors = colors;
         rebuildNodes();
+        if (!m_nodes.isEmpty())
+            effects->addRepaintFull();
     }
 
     void rebuildNodes()
