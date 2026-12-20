@@ -7,11 +7,14 @@
 #include <json-c/json.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <map>
 #include <string>
@@ -25,15 +28,6 @@ struct Node {
     double x{}, y{}, w{}, h{}, cx{}, cy{}, radius{};
     double r{0.84}, g{0.48}, b{0.38};
 };
-
-std::string readText(const std::filesystem::path& path) {
-    try {
-        return std::filesystem::exists(path) ? std::string(
-            std::istreambuf_iterator<char>(std::ifstream(path)), {}) : std::string{};
-    } catch (...) {
-        return {};
-    }
-}
 
 json_object* readJson(const std::filesystem::path& path) {
     return json_object_from_file(path.c_str());
@@ -232,8 +226,10 @@ int main(int argc, char** argv) {
         XFlush(display);
         if (state) json_object_put(state);
 
-        if (!tokens || !json_object_is_type(tokens, json_type_array) ||
-            json_object_array_length(tokens) == 0) {
+        const bool hasTokens = tokens && json_object_is_type(tokens, json_type_array) &&
+                               json_object_array_length(tokens) > 0;
+        if (state) json_object_put(state);
+        if (!hasTokens) {
             static int emptyFrames = 0;
             if (++emptyFrames > 120) break;
         } else {
