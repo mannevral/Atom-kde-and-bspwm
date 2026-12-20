@@ -30,7 +30,7 @@ def install_kde_effect(runtime):
     metadata = ROOT / "backends/kde/metadata.json"
     qml = ROOT / "backends/kde/contents/ui/main.qml"
     qml_text = qml.read_text()
-    qml_text = qml_text.replace("__ATOM_RUNTIME__", json.dumps(str(runtime)))
+    qml_text = qml_text.replace('"__ATOM_RUNTIME__"', json.dumps(str(runtime)))
     (package / "metadata.json").write_text(metadata.read_text())
     (ui / "main.qml").write_text(qml_text)
 
