@@ -51,6 +51,11 @@ SceneEffect {
         width: SceneView.screen.geometry.width
         height: SceneView.screen.geometry.height
 
+        DesktopBackground {
+            output: SceneView.screen
+            anchors.fill: parent
+        }
+
         WindowModel { id: windows }
 
         property var windowRefs: []
