@@ -11,6 +11,8 @@
 #include <core/renderviewport.h>
 
 #include <QColor>
+#include <QHash>
+#include <QRectF>
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
@@ -43,7 +45,7 @@ struct Node
     QPointF center;
     float radius = 0.0f;
     QColor color;
-    std::array<AtomLava::Drop, AtomLava::count> drops{};
+    uint seed = 0;
 };
 
 struct BlendState
@@ -270,15 +272,13 @@ private:
             node.radius = std::min(230.0, std::min(geometry.width(), geometry.height()) * 0.30);
             node.color = colorForValue(m_nodeColors.value(title).toString(QStringLiteral("theme")));
             const uint seed = qHash(title) % 100000U;
-            node.drops = AtomLava::cluster(float(seed), m_phase,
-                                           float(geometry.x()), float(geometry.y()),
-                                           float(geometry.width()), float(geometry.height()));
+            node.seed = seed;
             next.push_back(std::move(node));
         }
 
         const bool changed = next.size() != m_nodes.size();
         m_nodes = std::move(next);
-        if (changed && !m_nodes.isEmpty())
+        if (changed)
             effects->addRepaintFull();
         if (m_nodes.isEmpty())
             m_texture.reset();
@@ -304,7 +304,10 @@ private:
                         std::abs(py - float(node.center.y())) > reach)
                         continue;
 
-                    for (const AtomLava::Drop &drop : node.drops) {
+                    const auto drops = AtomLava::cluster(float(node.seed), m_phase,
+                                                         float(node.geometry.x()), float(node.geometry.y()),
+                                                         float(node.geometry.width()), float(node.geometry.height()));
+                    for (const AtomLava::Drop &drop : drops) {
                         const float dx = px - drop.x;
                         const float dy = py - drop.y;
                         const float value = potential(drop.r, dx * dx + dy * dy);
