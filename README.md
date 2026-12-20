@@ -45,7 +45,7 @@ each core stays centered in its own window.
 Atom has three independent renderers:
 
 - **Hyprland** — the original native OpenGL compositor plugin.
-- **KDE Plasma Wayland** — temporarily disabled. The previous `SceneEffect` intercepted mouse and keyboard input; a passive native renderer is still being developed.
+- **KDE Plasma Wayland** — a native C++ KWin 6 effect. It paints the metaball field over the scene without intercepting input; live Plasma validation is still required.
 - **bspwm/X11** — a standalone X11/Cairo overlay that tracks Atom window titles and geometry.
 
 Run `atom` for automatic backend detection, or force one with `-hyprland`,
@@ -67,6 +67,12 @@ and a C++ compiler:
 
 ```sh
 sudo pacman -S --needed gcc pkgconf cairo libx11 libxrender libxext json-c
+```
+
+For KDE, also install CMake, Extra CMake Modules, Qt 6, and headers for the installed KWin version:
+
+```sh
+sudo pacman -S --needed cmake extra-cmake-modules qt6-base kwin
 ```
 
 For Hyprland, install Hyprland and its matching development headers:
@@ -92,9 +98,9 @@ to choose another location.
 
 The bspwm renderer is compiled on first launch and cached. The Hyprland plugin
 is also built automatically; to prebuild it, run `./bin/atom -hyprland --build`.
-The KDE backend is temporarily disabled: the previous KWin `SceneEffect`
-intercepted input. `atom -kde` safely disables the old effect and reports the
-reason; do not enable it manually in KWin settings.
+`atom -kde` builds the native C++ plugin against the installed KWin version
+and installs it into the per-user Qt plugin directory. The first install may
+require a Plasma logout/login so KWin can discover the new plugin path.
 
 ## Use
 
