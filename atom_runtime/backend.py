@@ -23,7 +23,9 @@ def detect_backend(environ=None, which=shutil.which, run=subprocess.run):
         if item.strip()
     }
     kde_session = env.get("KDE_FULL_SESSION", "").lower() in {"1", "true", "yes"}
-    if env.get("WAYLAND_DISPLAY") and (kde_session or "kde" in desktops or "plasma" in desktops):
+    if env.get("WAYLAND_DISPLAY") and (
+        kde_session or "kde" in desktops or "plasma" in desktops
+    ):
         return "kde"
 
     if env.get("DISPLAY") and which("bspc"):
@@ -46,7 +48,9 @@ def detect_backend(environ=None, which=shutil.which, run=subprocess.run):
     )
 
 
-def resolve_backend(requested=None, environ=None, which=shutil.which, run=subprocess.run):
+def resolve_backend(
+    requested=None, environ=None, which=shutil.which, run=subprocess.run
+):
     if requested is None or requested == "auto":
         return detect_backend(environ=environ, which=which, run=run)
     if requested not in BACKENDS:
