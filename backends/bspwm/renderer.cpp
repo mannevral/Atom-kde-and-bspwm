@@ -614,10 +614,22 @@ int main(int argc, char** argv) {
         CWColormap | CWBorderPixel | CWBackPixel | CWOverrideRedirect | CWEventMask,
         &attributes);
 
-    // Some X11 compositors apply their inactive-window opacity to override-
-    // redirect windows too. This overlay is a renderer, not a dim layer:
-    // force the window-level opacity to 100%; per-pixel alpha remains intact
-    // so pixels outside the metaball field stay fully transparent.
+    // Identify the renderer as a dock-like overlay. Picom can then apply
+    // its dock window-type policy instead of treating this passive surface
+    // as an ordinary inactive application window.
+    XClassHint classHint{};
+    classHint.res_name = const_cast<char*>("atom-overlay");
+    classHint.res_class = const_cast<char*>("Atom");
+    XSetClassHint(display, overlay, &classHint);
+
+    const Atom windowTypeAtom = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
+    const Atom dockTypeAtom = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DOCK", False);
+    XChangeProperty(display, overlay, windowTypeAtom, XA_ATOM, 32,
+                    PropModeReplace,
+                    reinterpret_cast<const unsigned char*>(&dockTypeAtom), 1);
+
+    // Keep the whole overlay at full opacity. Transparency is controlled only
+    // by each pixel's ARGB alpha, so the unused desktop area remains clear.
     const Atom opacityAtom = XInternAtom(display, "_NET_WM_WINDOW_OPACITY", False);
     const unsigned long fullOpacity = 0xffffffffUL;
     XChangeProperty(display, overlay, opacityAtom, XA_CARDINAL, 32,
