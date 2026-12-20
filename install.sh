@@ -10,17 +10,12 @@ elif [ "$#" -ne 0 ]; then
     exit 2
 fi
 
-for command in python3 g++ pkg-config hyprctl quickshell; do
+for command in python3 quickshell; do
     if ! command -v "$command" >/dev/null 2>&1; then
         echo "Atom: missing dependency: $command" >&2
         exit 1
     fi
 done
-if ! pkg-config --exists hyprland json-c; then
-    echo 'Atom: install development headers for Hyprland and json-c.' >&2
-    exit 1
-fi
-
 target="$prefix/bin/atom"
 if [ -e "$target" ] || [ -L "$target" ]; then
     if [ "$(readlink -f -- "$target" 2>/dev/null || true)" != "$project_root/bin/atom" ]; then
