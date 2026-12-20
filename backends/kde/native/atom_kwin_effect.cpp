@@ -347,7 +347,11 @@ private:
                 if (delta.y() > 1.0) down[i]++, up[j]++;
 
                 int ri = root(i), rj = root(j);
-                if (ri != rj) parent[size_t(rj)] = ri;
+                if (ri != rj) {
+                    parent[size_t(rj)] = ri;
+                    componentStrength[size_t(ri)] =
+                        std::max(componentStrength[size_t(ri)], componentStrength[size_t(rj)]);
+                }
                 const int component = root(i);
                 componentStrength[size_t(component)] =
                     std::max(componentStrength[size_t(component)], strength);
@@ -437,6 +441,27 @@ private:
                               reach * 2.0, reach * 2.0);
             bounds = first ? area : bounds.united(area);
             first = false;
+        }
+        // Include only bridges that are actually in magnetic range. This keeps
+        // the uploaded texture tight while ensuring long edge-to-edge links
+        // are not clipped at the ends.
+        for (qsizetype i = 0; i < m_nodes.size(); ++i) {
+            for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
+                const Node &a = m_nodes[i];
+                const Node &b = m_nodes[j];
+                const QPointF pa(std::clamp(b.geometry.center().x(), a.geometry.left(), a.geometry.right()),
+                                 std::clamp(b.geometry.center().y(), a.geometry.top(), a.geometry.bottom()));
+                const QPointF pb(std::clamp(a.geometry.center().x(), b.geometry.left(), b.geometry.right()),
+                                 std::clamp(a.geometry.center().y(), b.geometry.top(), b.geometry.bottom()));
+                if (QLineF(pa, pb).length() >= MagnetRange)
+                    continue;
+                const QRectF bridge(std::min(pa.x(), pb.x()) - 180.0,
+                                    std::min(pa.y(), pb.y()) - 180.0,
+                                    std::abs(pb.x() - pa.x()) + 360.0,
+                                    std::abs(pb.y() - pa.y()) + 360.0);
+                bounds = first ? bridge : bounds.united(bridge);
+                first = false;
+            }
         }
         return bounds;
     }
