@@ -41,6 +41,7 @@ namespace
 {
 constexpr int PixelSize = 7;
 constexpr qreal MagnetRange = 420.0;
+constexpr qreal ConnectionRange = 260.0;
 constexpr float FieldCutoff = 1.0f;
 constexpr float RimCutoff = 1.65f;
 
@@ -341,20 +342,22 @@ private:
                 pullWeights[i] += strength;
                 pullWeights[j] += strength;
 
-                if (delta.x() < -1.0) left[i]++, right[j]++;
-                if (delta.x() > 1.0) right[i]++, left[j]++;
-                if (delta.y() < -1.0) up[i]++, down[j]++;
-                if (delta.y() > 1.0) down[i]++, up[j]++;
+                if (gap < ConnectionRange) {
+                    if (delta.x() < -1.0) left[i]++, right[j]++;
+                    if (delta.x() > 1.0) right[i]++, left[j]++;
+                    if (delta.y() < -1.0) up[i]++, down[j]++;
+                    if (delta.y() > 1.0) down[i]++, up[j]++;
 
-                int ri = root(i), rj = root(j);
-                if (ri != rj) {
-                    parent[size_t(rj)] = ri;
-                    componentStrength[size_t(ri)] =
-                        std::max(componentStrength[size_t(ri)], componentStrength[size_t(rj)]);
+                    int ri = root(i), rj = root(j);
+                    if (ri != rj) {
+                        parent[size_t(rj)] = ri;
+                        componentStrength[size_t(ri)] =
+                            std::max(componentStrength[size_t(ri)], componentStrength[size_t(rj)]);
+                    }
+                    const int component = root(i);
+                    componentStrength[size_t(component)] =
+                        std::max(componentStrength[size_t(component)], strength);
                 }
-                const int component = root(i);
-                componentStrength[size_t(component)] =
-                    std::max(componentStrength[size_t(component)], strength);
             }
         }
 
@@ -462,7 +465,7 @@ private:
                                  std::clamp(b.geometry.center().y(), a.geometry.top(), a.geometry.bottom()));
                 const QPointF pb(std::clamp(a.geometry.center().x(), b.geometry.left(), b.geometry.right()),
                                  std::clamp(a.geometry.center().y(), b.geometry.top(), b.geometry.bottom()));
-                if (QLineF(pa, pb).length() >= MagnetRange)
+                if (QLineF(pa, pb).length() >= ConnectionRange)
                     continue;
                 const QRectF bridge(std::min(pa.x(), pb.x()) - 180.0,
                                     std::min(pa.y(), pb.y()) - 180.0,
@@ -521,7 +524,7 @@ private:
                 if (spanSquared < 1.0f)
                     continue;
                 const float span = std::sqrt(spanSquared);
-                if (span >= MagnetRange)
+                if (span >= ConnectionRange)
                     continue;
                 QRegion visible(QRectF(std::min(pa.x(), pb.x()) - 180.0,
                                        std::min(pa.y(), pb.y()) - 180.0,
@@ -538,7 +541,7 @@ private:
                 }
                 bridges.push_back({
                     i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
-                    clamp01(1.0f - span / float(MagnetRange)),
+                    clamp01(1.0f - span / float(ConnectionRange)),
                     float(std::min(a.radius, b.radius)), visible
                 });
             }
