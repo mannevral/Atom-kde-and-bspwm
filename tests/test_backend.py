@@ -1,7 +1,12 @@
+import os
+from pathlib import Path
 import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from atom_runtime.backend import detect_backend, resolve_backend
+from atom_runtime.backend_renderers import install_kde_effect
 
 
 class BackendDetectionTests(unittest.TestCase):
@@ -51,6 +56,49 @@ class BackendDetectionTests(unittest.TestCase):
     def test_unknown_backend(self):
         with self.assertRaises(ValueError):
             resolve_backend("sway", environ={})
+
+    def test_kde_installer_substitutes_runtime_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runtime = Path(temp) / "runtime"
+            commands = {
+                "kwriteconfig6": "/usr/bin/kwriteconfig6",
+                "qdbus6": "/usr/bin/qdbus6",
+            }
+            with (
+                patch.dict(os.environ, {"XDG_DATA_HOME": temp}),
+                patch(
+                    "atom_runtime.backend_renderers.shutil.which",
+                    side_effect=commands.get,
+                ),
+                patch("atom_runtime.backend_renderers._run") as run,
+            ):
+                install_kde_effect(runtime)
+
+            qml = (
+                Path(temp)
+                / "kwin/effects/atom-kde/contents/ui/main.qml"
+            ).read_text()
+            self.assertIn(
+                f'property string runtimePath: "{runtime}"',
+                qml,
+            )
+            self.assertNotIn("__ATOM_RUNTIME__", qml)
+            run.assert_any_call(
+                "/usr/bin/kwriteconfig6",
+                "--file",
+                "kwinrc",
+                "--group",
+                "Plugins",
+                "--key",
+                "atom-kdeEnabled",
+                "true",
+            )
+            run.assert_any_call(
+                "/usr/bin/qdbus6",
+                "org.kde.KWin",
+                "/KWin",
+                "reconfigure",
+            )
 
 
 if __name__ == "__main__":
