@@ -707,6 +707,7 @@ private:
                 line[x] = qRgba(r, g, b, 255);
             }
         }
+    }
 
     QString m_runtimePath;
     QSet<QString> m_tokens;
