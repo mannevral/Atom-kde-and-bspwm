@@ -239,19 +239,8 @@ def stop_legacy(folder, identity):
 
 
 def background(folder):
-    try:
-        value = visual_state(json.loads((folder / "visual.json").read_text()))[
-            "palette"
-        ]["background"][1:]
-        # A darker shade of the live surface gives the luminous material depth.
-        shade = 0.38
-        return (
-            "\033[48;2;"
-            + ";".join(str(round(int(value[i : i + 2], 16) * shade)) for i in (0, 2, 4))
-            + "m"
-        )
-    except (OSError, ValueError, KeyError, TypeError):
-        return "\033[49m"
+    # Keep the terminal's own background; Atom draws only its floating lava.
+    return "\\033[49m"
 
 
 def wait_for_service(folder, launcher, stopping):
