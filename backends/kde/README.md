@@ -36,7 +36,7 @@ the plugin search path. Run `atom -kde` again after logging back in.
 Required development packages on Arch Linux:
 
 ```sh
-sudo pacman -S --needed cmake extra-cmake-modules qt6-base kwin vulkan-headers
+sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-base kwin vulkan-headers
 ```
 
 The previous declarative `SceneEffect` renderer has been removed. No
