@@ -129,7 +129,7 @@ public:
             if (m_nodes.isEmpty() || m_reducedMotion)
                 return;
             m_phase += 0.035f;
-            effects->addRepaintFull();
+            effects->addRepaint(QRegion(fieldBounds().toAlignedRect()));
         });
         m_frameTimer.start();
     }
@@ -268,7 +268,7 @@ private:
         m_nodeColors = colors;
         rebuildNodes();
         if (!m_nodes.isEmpty())
-            effects->addRepaintFull();
+            effects->addRepaint(QRegion(fieldBounds().toAlignedRect()));
     }
 
     void rebuildNodes()
@@ -426,9 +426,16 @@ private:
                 }
             }
         }
+        const QRectF oldBounds = m_previousBounds;
         m_nodes = std::move(next);
-        if (changed)
-            effects->addRepaintFull();
+        const QRectF newBounds = fieldBounds();
+        if (changed) {
+            QRegion damage(oldBounds.toAlignedRect());
+            damage += newBounds.toAlignedRect();
+            if (!damage.isEmpty())
+                effects->addRepaint(damage);
+        }
+        m_previousBounds = newBounds;
     }
 
     QRectF fieldBounds() const
@@ -618,6 +625,7 @@ private:
     };
     QList<Node> m_nodes;
     QHash<QString, QColor> m_displayColors;
+    QRectF m_previousBounds;
     std::shared_ptr<EglContext> m_context;
     std::unique_ptr<GLTexture> m_texture;
     QTimer m_stateTimer;
