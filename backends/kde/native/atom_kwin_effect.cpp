@@ -421,7 +421,18 @@ private:
     bool m_reducedMotion = false;
 };
 
-KWIN_EFFECT_FACTORY(AtomKWinEffect, "metadata.json")
+class AtomKWinEffectFactory final : public EffectPluginFactory
+{
+    Q_OBJECT
+    Q_PLUGIN_METADATA(IID EffectPluginFactory_iid FILE "metadata.json")
+    Q_INTERFACES(KPluginFactory)
+
+public:
+    Effect *createEffect() const override
+    {
+        return new AtomKWinEffect();
+    }
+};
 
 } // namespace KWin
 
