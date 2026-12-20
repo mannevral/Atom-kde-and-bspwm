@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <numeric>
@@ -627,6 +628,9 @@ int main(int argc, char** argv) {
             }
         }
 
+        const bool reducedMotion = state &&
+            json_object_object_get(state, "reduced") &&
+            json_object_get_boolean(json_object_object_get(state, "reduced"));
         auto nodes = collect(display, root, overlay, tokens, nodeColors, palette);
         updateGroups(nodes, displayedColors);
         updateDrops(nodes, phase);
@@ -655,7 +659,7 @@ int main(int argc, char** argv) {
         } else {
             emptyFrames = 0;
         }
-        phase += .035f;
+        if (!reducedMotion) phase += .035f;
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
 
