@@ -111,8 +111,10 @@ atom -bspwm
 atom -hyprland
 ```
 
-The KDE backend is currently disabled because of its mouse/keyboard input
-capture bug. Its safety fallback prevents Plasma from becoming unresponsive.
+The KDE backend is an experimental native KWin effect. It tracks terminal
+window stacking, magnetically connects nearby frame edges, and blends colors
+across connected cores. Performance and visual behavior should be validated
+on the target Plasma setup.
 
 To give neighboring cores different colors, use separate windows:
 
