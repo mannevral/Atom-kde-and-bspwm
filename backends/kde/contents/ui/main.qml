@@ -5,7 +5,7 @@ SceneEffect {
     id: effect
     visible: false
 
-    property string runtimePath: "__ATOM_RUNTIME__"
+    property string runtimePath: __ATOM_RUNTIME__
     property var atomWindows: []
     property var atomColors: ({})
     property var palette: ({
