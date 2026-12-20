@@ -186,6 +186,7 @@ int main(int argc, char** argv) {
     cairo_surface_t* surface = cairo_xlib_surface_create(display, overlay, visual, width, height);
     cairo_t* cr = cairo_create(surface);
     double phase = 0;
+    int emptyFrames = 0;
 
     while (true) {
         json_object* state = readJson(runtime / "compositor-state.json");
@@ -228,10 +229,9 @@ int main(int argc, char** argv) {
                                json_object_array_length(tokens) > 0;
         if (state) json_object_put(state);
         if (!hasTokens) {
-            static int emptyFrames = 0;
             if (++emptyFrames > 120) break;
         } else {
-            // reset the idle exit counter when a client is present
+            emptyFrames = 0;
         }
         phase += 0.035;
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
