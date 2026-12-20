@@ -48,7 +48,7 @@ def install_kde_effect(runtime):
     build = cache / "build"
     prefix = Path.home() / ".local"
     plugin_dir = prefix / "lib/qt6/plugins/kwin/effects/plugins"
-    plugin = plugin_dir / "libatomkwin.so"
+    plugin = plugin_dir / "atomkwin.so"
 
     _run(
         cmake,
