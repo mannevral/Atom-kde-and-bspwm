@@ -30,6 +30,7 @@ struct Node {
 };
 
 json_object* readJson(const std::filesystem::path& path) {
+    if (!std::filesystem::exists(path)) return nullptr;
     return json_object_from_file(path.c_str());
 }
 
