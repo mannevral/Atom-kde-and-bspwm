@@ -411,7 +411,9 @@ private:
                 if (!above || above->isDeleted() || above->isHidden() ||
                     above->isMinimized() || above->opacity() < 0.01)
                     continue;
-                node.visibleRegion -= above->frameGeometry().toRect();
+                const auto aboveFrame = above->frameGeometry();
+                node.visibleRegion -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
+                                                     aboveFrame.width(), aboveFrame.height()));
             }
         }
 
@@ -530,7 +532,9 @@ private:
                     EffectWindow *above = stacking[wi];
                     if (above && !above->isDeleted() && !above->isHidden() &&
                         !above->isMinimized() && above->opacity() >= 0.01)
-                        visible -= above->frameGeometry().toRect();
+                        const auto aboveFrame = above->frameGeometry();
+                        visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
+                                                 aboveFrame.width(), aboveFrame.height()));
                 }
                 bridges.push_back({
                     i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
