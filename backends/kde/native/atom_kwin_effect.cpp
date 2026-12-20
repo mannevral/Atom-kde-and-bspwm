@@ -357,7 +357,7 @@ private:
         for (int i = 0; i < next.size(); ++i) {
             if (pullWeights[i] > 0.0f) {
                 const QPointF target = pullTargets[i] / pullWeights[i];
-                const float amount = clamp01(pullWeights[i] / 1.35f);
+                const float amount = clamp01(pullWeights[i]);
                 next[i].center = next[i].center * (1.0 - amount) + target * amount;
             }
             if (left[i] && right[i]) {
@@ -371,7 +371,7 @@ private:
 
         // Blend the full connected group. The cached color eases toward the
         // group average over successive frames, so the cores visibly mix.
-        std::vector<std::array<int, 3>> sums(size_t(next.size()), {0, 0, 0});
+        std::vector<std::array<int, 3>> sums(size_t(next.size()), std::array<int, 3>{0, 0, 0});
         std::vector<int> counts(size_t(next.size()), 0);
         for (int i = 0; i < next.size(); ++i) {
             const int r = root(i);
@@ -447,6 +447,8 @@ private:
         {
             qsizetype a = 0;
             qsizetype b = 0;
+            float startX = 0.0f;
+            float startY = 0.0f;
             float dx = 0.0f;
             float dy = 0.0f;
             float spanSquared = 0.0f;
@@ -475,17 +477,20 @@ private:
             for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
                 const Node &a = m_nodes[i];
                 const Node &b = m_nodes[j];
-                const float dx = float(b.center.x() - a.center.x());
-                const float dy = float(b.center.y() - a.center.y());
+                const QPointF pa(std::clamp(b.geometry.center().x(), a.geometry.left(), a.geometry.right()),
+                                 std::clamp(b.geometry.center().y(), a.geometry.top(), a.geometry.bottom()));
+                const QPointF pb(std::clamp(a.geometry.center().x(), b.geometry.left(), b.geometry.right()),
+                                 std::clamp(a.geometry.center().y(), b.geometry.top(), b.geometry.bottom()));
+                const float dx = float(pb.x() - pa.x());
+                const float dy = float(pb.y() - pa.y());
                 const float spanSquared = dx * dx + dy * dy;
                 if (spanSquared < 1.0f)
                     continue;
                 const float span = std::sqrt(spanSquared);
-                const float reach = float(a.radius + b.radius + 150.0);
-                if (span >= reach)
+                if (span >= MagnetRange)
                     continue;
-                QRegion visible(QRectF(std::min(a.center.x(), b.center.x()) - 180.0,
-                                       std::min(a.center.y(), b.center.y()) - 180.0,
+                QRegion visible(QRectF(std::min(pa.x(), pb.x()) - 180.0,
+                                       std::min(pa.y(), pb.y()) - 180.0,
                                        std::abs(dx) + 360.0, std::abs(dy) + 360.0).toAlignedRect());
                 const auto stacking = effects->stackingOrder();
                 const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
@@ -496,8 +501,8 @@ private:
                         visible -= above->frameGeometry().toRect();
                 }
                 bridges.push_back({
-                    i, j, dx, dy, spanSquared,
-                    clamp01(1.0f - span / reach),
+                    i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
+                    clamp01(1.0f - span / float(MagnetRange)),
                     float(std::min(a.radius, b.radius)), visible
                 });
             }
@@ -539,11 +544,11 @@ private:
                         continue;
                     const Node &a = m_nodes[bridge.a];
                     const Node &b = m_nodes[bridge.b];
-                    const float t = clamp01(((px - float(a.center.x())) * bridge.dx +
-                                             (py - float(a.center.y())) * bridge.dy) /
+                    const float t = clamp01(((px - bridge.startX) * bridge.dx +
+                                             (py - bridge.startY) * bridge.dy) /
                                             bridge.spanSquared);
-                    const float nearestX = float(a.center.x()) + bridge.dx * t;
-                    const float nearestY = float(a.center.y()) + bridge.dy * t;
+                    const float nearestX = bridge.startX + bridge.dx * t;
+                    const float nearestY = bridge.startY + bridge.dy * t;
                     const float perpX = px - nearestX;
                     const float perpY = py - nearestY;
                     const float neck = bridge.radius * (0.18f + 0.23f * bridge.strength) *
