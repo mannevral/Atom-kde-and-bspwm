@@ -4,8 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 QMLFORMAT ?= /usr/lib/qt6/bin/qmlformat
 
 NATIVE_TESTS = build/test-interaction build/test-lava build/test-state
-CPP_SOURCES = $(wildcard atom/*.cpp atom/*.hpp tests/*.cpp)
-QML_SOURCES = $(wildcard shell/*.qml shell/theme/*.qml)
+CPP_SOURCES = $(wildcard atom/*.cpp atom/*.hpp backends/*/*.cpp tests/*.cpp)
+QML_SOURCES = $(wildcard shell/*.qml shell/theme/*.qml backends/kde/contents/ui/*.qml)
 
 .PHONY: test test-python test-native preview renderer-bspwm format check-format clean
 
