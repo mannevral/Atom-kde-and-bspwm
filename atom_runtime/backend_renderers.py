@@ -59,6 +59,9 @@ def install_kde_effect(runtime):
     )
     _run(cmake, "--build", str(build), "--parallel")
     _run(cmake, "--install", str(build))
+    # Remove the previous mismatched filename so KWin cannot discover two
+    # libraries that advertise the same effect ID.
+    (plugin_dir / "atomkwin.so").unlink(missing_ok=True)
     if not plugin.is_file():
         raise RuntimeError(
             f"KWin effect собрался, но библиотека не найдена: {plugin}"
