@@ -40,7 +40,7 @@ namespace KWin
 namespace
 {
 constexpr int PixelSize = 7;
-constexpr qreal MagnetRange = 360.0;
+constexpr qreal MagnetRange = 420.0;
 constexpr qreal ConnectionRange = 260.0;
 constexpr float FieldCutoff = 1.0f;
 constexpr float RimCutoff = 1.65f;
@@ -399,9 +399,8 @@ private:
                     float(MagnetRange - ConnectionRange));
                 const float pull = magnet * magnet * (3.0f - 2.0f * magnet);
                 const QPointF direction = gap > 0.5f ? delta / gap : QPointF(0.0, 0.0);
-                // Keep the lava cores comfortably inside their own terminal frames.
-                const QPointF targetA = edges.a - direction * (next[i].radius * 1.15);
-                const QPointF targetB = edges.b + direction * (next[j].radius * 1.15);
+                const QPointF targetA = edges.a - direction * (next[i].radius * 0.36);
+                const QPointF targetB = edges.b + direction * (next[j].radius * 0.36);
                 pullTargets[i] += targetA * pull;
                 pullTargets[j] += targetB * pull;
                 pullWeights[i] += pull;
@@ -423,8 +422,7 @@ private:
         for (int i = 0; i < next.size(); ++i) {
             if (pullWeights[i] > 0.0f) {
                 const QPointF target = pullTargets[i] / pullWeights[i];
-                // Cap the displacement so a crowded group cannot drag a core outside its frame.
-                const float amount = clamp01(pullWeights[i] * 0.72f);
+                const float amount = clamp01(pullWeights[i]);
                 next[i].center = next[i].center * (1.0 - amount) + target * amount;
             }
             if (left[i] && right[i]) {
@@ -460,8 +458,7 @@ private:
                                 sum[2] / counts[size_t(r)]);
             }
             const QColor previous = m_displayColors.value(next[i].title, next[i].baseColor);
-            // Slow component-wide color convergence for a more gradual liquid blend.
-            next[i].color = mixColor(previous, target, 0.015f);
+            next[i].color = mixColor(previous, target, 0.025f);
             m_displayColors.insert(next[i].title, next[i].color);
         }
 
@@ -594,22 +591,12 @@ private:
                 const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
                 for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
                     EffectWindow *above = stacking[wi];
-                    if (!above || above->isDeleted() || above->isHidden() ||
-                        above->isMinimized() || above->opacity() < 0.01)
-                        continue;
-
-                    // Atom terminals participating in the lava network must not
-                    // erase the bridge corridor. With three or more terminals,
-                    // clipping against every higher Atom window cuts the strands
-                    // at intermediate nodes and leaves isolated blobs.
-                    const QString aboveTitle = above->caption();
-                    if (aboveTitle.startsWith(QStringLiteral("Atom:")) &&
-                        m_tokens.contains(aboveTitle))
-                        continue;
-
-                    const auto aboveFrame = above->frameGeometry();
-                    visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
-                                             aboveFrame.width(), aboveFrame.height()));
+                    if (above && !above->isDeleted() && !above->isHidden() &&
+                        !above->isMinimized() && above->opacity() >= 0.01) {
+                        const auto aboveFrame = above->frameGeometry();
+                        visible -= QRegion(QRect(aboveFrame.x(), aboveFrame.y(),
+                                                 aboveFrame.width(), aboveFrame.height()));
+                    }
                 }
                 bridges.push_back({
                     i, j, float(pa.x()), float(pa.y()), dx, dy, spanSquared,
