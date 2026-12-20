@@ -32,7 +32,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src" \
             -w /src \
             archlinux:latest bash -lc '
-              pacman -Syu --noconfirm --needed base-devel cmake extra-cmake-modules qt6-base kwin &&
+              pacman -Syu --noconfirm --needed base-devel cmake extra-cmake-modules qt6-base kwin vulkan-headers &&
               cmake -S backends/kde/native -B /tmp/atom-kwin-build \
                 -DCMAKE_INSTALL_PREFIX=/tmp/atom-kwin-prefix \
                 -DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins &&
