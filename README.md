@@ -72,7 +72,7 @@ sudo pacman -S --needed gcc pkgconf cairo libx11 libxrender libxext json-c
 For KDE, also install CMake, Extra CMake Modules, Qt 6, and headers for the installed KWin version:
 
 ```sh
-sudo pacman -S --needed cmake extra-cmake-modules qt6-base kwin vulkan-headers
+sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-base kwin vulkan-headers
 ```
 
 For Hyprland, install Hyprland and its matching development headers:
