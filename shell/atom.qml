@@ -41,7 +41,8 @@ ShellRoot {
     onReducedChanged: Qt.callLater(root.publish)
     Component.onCompleted: publish()
     Process {
-        command: [Quickshell.env("ATOM_PYTHON"), Quickshell.env("ATOM_COMMAND"), "--watch"]
+        command: [Quickshell.env("ATOM_PYTHON"), Quickshell.env("ATOM_COMMAND"),
+                  "--backend", Quickshell.env("ATOM_BACKEND"), "--watch"]
         running: true
         onExited: Qt.quit()
     }
