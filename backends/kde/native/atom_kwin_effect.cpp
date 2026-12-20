@@ -570,6 +570,7 @@ private:
         }
 
         std::vector<Bridge> bridges;
+        const auto stacking = effects->stackingOrder();
         for (qsizetype i = 0; i < m_nodes.size(); ++i) {
             for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
                 const Node &a = m_nodes[i];
@@ -587,7 +588,6 @@ private:
                 QRegion visible(QRectF(std::min(pa.x(), pb.x()) - reach,
                                        std::min(pa.y(), pb.y()) - reach,
                                        std::abs(dx) + reach * 2, std::abs(dy) + reach * 2).toAlignedRect());
-                const auto stacking = effects->stackingOrder();
                 const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
                 for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
                     EffectWindow *above = stacking[wi];
