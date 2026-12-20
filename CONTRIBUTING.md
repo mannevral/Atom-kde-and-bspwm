@@ -7,7 +7,7 @@ use separate atomic JSON files so an update cannot replace a client's lock.
 
 Each backend owns its renderer:
 - `atom/compositor.cpp` is the original Hyprland plugin and OpenGL field.
-- `backends/kde/` is the KWin declarative scene effect.
+- `backends/kde/native/` is the native C++ KWin 6 effect. It samples the shared ten-drop metaball cluster into a crisp low-resolution texture and composites it without input grabs.
 - `backends/bspwm/renderer.cpp` is the independent X11/Cairo overlay.
 
 The backends share the lease and palette-state protocol, not the rendering code.
@@ -29,6 +29,8 @@ plugin against your running Hyprland session, use:
 Its input is five RGB palette colors followed by optional per-node RGBA pigments,
 all expressed as floats between zero and one. Output is a raw RGBA file; run the
 binary without arguments for its command-line syntax.
+
+The KDE effect is built against the target machine's installed KWin ABI when `atom -kde` runs. Its CMake project can also be built directly with `cmake -S backends/kde/native -B build/kde`.
 
 Formatting uses Black, clang-format and Qt's qmlformat:
 
