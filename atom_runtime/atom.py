@@ -180,11 +180,13 @@ def overlay(backend):
                 from .backend_renderers import build_bspwm_renderer
 
                 binary = build_bspwm_renderer()
+                renderer_log = (folder / "overlay.log").open("a")
+                cleanup.callback(renderer_log.close)
                 renderer = subprocess.Popen(
                     [str(binary), str(folder)],
                     stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stdout=renderer_log,
+                    stderr=renderer_log,
                 )
                 cleanup.callback(stop_process, renderer)
             if stopping:
