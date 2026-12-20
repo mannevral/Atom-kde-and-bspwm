@@ -107,6 +107,70 @@ float potential(float radius, float distanceSquared)
 {
     return (radius * radius) / std::max(distanceSquared, 1.0f);
 }
+struct EdgePair
+{
+    QPointF a;
+    QPointF b;
+    float distance = 0.0f;
+};
+
+// Return the nearest facing points on two window frames. Unlike projecting
+// each window center independently, this remains stable for diagonal offsets
+// and partially overlapping terminal windows.
+EdgePair closestEdges(const QRectF &a, const QRectF &b)
+{
+    qreal ax = 0.0, ay = 0.0, bx = 0.0, by = 0.0;
+    const qreal overlapLeft = std::max(a.left(), b.left());
+    const qreal overlapRight = std::min(a.right(), b.right());
+    const qreal overlapTop = std::max(a.top(), b.top());
+    const qreal overlapBottom = std::min(a.bottom(), b.bottom());
+    const bool overlapX = overlapLeft <= overlapRight;
+    const bool overlapY = overlapTop <= overlapBottom;
+
+    if (overlapX && overlapY) {
+        // When frames overlap, use the axis with the larger center separation
+        // and connect the facing edges instead of pulling toward window centers.
+        if (std::abs(a.center().x() - b.center().x()) >=
+            std::abs(a.center().y() - b.center().y())) {
+            ax = a.center().x() <= b.center().x() ? a.right() : a.left();
+            bx = a.center().x() <= b.center().x() ? b.left() : b.right();
+            ay = by = (overlapTop + overlapBottom) * 0.5;
+        } else {
+            ay = a.center().y() <= b.center().y() ? a.bottom() : a.top();
+            by = a.center().y() <= b.center().y() ? b.top() : b.bottom();
+            ax = bx = (overlapLeft + overlapRight) * 0.5;
+        }
+    } else {
+        if (b.left() > a.right()) {
+            ax = a.right();
+            bx = b.left();
+        } else if (a.left() > b.right()) {
+            ax = a.left();
+            bx = b.right();
+        } else {
+            ax = bx = std::clamp((overlapLeft + overlapRight) * 0.5,
+                                 std::max(a.left(), b.left()),
+                                 std::min(a.right(), b.right()));
+        }
+
+        if (b.top() > a.bottom()) {
+            ay = a.bottom();
+            by = b.top();
+        } else if (a.top() > b.bottom()) {
+            ay = a.top();
+            by = b.bottom();
+        } else {
+            ay = by = std::clamp((overlapTop + overlapBottom) * 0.5,
+                                 std::max(a.top(), b.top()),
+                                 std::min(a.bottom(), b.bottom()));
+        }
+    }
+
+    const QPointF pa(ax, ay);
+    const QPointF pb(bx, by);
+    return {pa, pb, float(QLineF(pa, pb).length())};
+}
+
 } // namespace
 
 class AtomKWinEffect final : public Effect
@@ -317,30 +381,30 @@ private:
             }
             return v;
         };
-        std::vector<float> componentStrength(size_t(next.size()), 0.0f);
 
         // Closest frame-edge points drive the attraction, not terminal centers.
         for (int i = 0; i < next.size(); ++i) {
             for (int j = i + 1; j < next.size(); ++j) {
-                const QRectF a = next[i].geometry;
-                const QRectF b = next[j].geometry;
-                const QPointF pa(std::clamp(b.center().x(), a.left(), a.right()),
-                                 std::clamp(b.center().y(), a.top(), a.bottom()));
-                const QPointF pb(std::clamp(a.center().x(), b.left(), b.right()),
-                                 std::clamp(a.center().y(), b.top(), b.bottom()));
-                const QPointF delta = pb - pa;
-                const float gap = float(std::hypot(delta.x(), delta.y()));
+                const EdgePair edges = closestEdges(next[i].geometry, next[j].geometry);
+                const QPointF delta = edges.b - edges.a;
+                const float gap = edges.distance;
                 if (gap >= MagnetRange)
                     continue;
 
-                const float strength = clamp01(1.0f - gap / float(MagnetRange));
+                // Attraction reaches full strength by the time the frames enter
+                // connection range. This moves the lava cores to their facing
+                // frame edges instead of leaving them stranded near window centers.
+                const float magnet = clamp01(
+                    (float(MagnetRange) - gap) /
+                    float(MagnetRange - ConnectionRange));
+                const float pull = magnet * magnet * (3.0f - 2.0f * magnet);
                 const QPointF direction = gap > 0.5f ? delta / gap : QPointF(0.0, 0.0);
-                const QPointF targetA = pa - direction * (next[i].radius * 0.36);
-                const QPointF targetB = pb + direction * (next[j].radius * 0.36);
-                pullTargets[i] += targetA * strength;
-                pullTargets[j] += targetB * strength;
-                pullWeights[i] += strength;
-                pullWeights[j] += strength;
+                const QPointF targetA = edges.a - direction * (next[i].radius * 0.36);
+                const QPointF targetB = edges.b + direction * (next[j].radius * 0.36);
+                pullTargets[i] += targetA * pull;
+                pullTargets[j] += targetB * pull;
+                pullWeights[i] += pull;
+                pullWeights[j] += pull;
 
                 if (gap < ConnectionRange) {
                     if (delta.x() < -1.0) left[i]++, right[j]++;
@@ -348,15 +412,9 @@ private:
                     if (delta.y() < -1.0) up[i]++, down[j]++;
                     if (delta.y() > 1.0) down[i]++, up[j]++;
 
-                    int ri = root(i), rj = root(j);
-                    if (ri != rj) {
+                    const int ri = root(i), rj = root(j);
+                    if (ri != rj)
                         parent[size_t(rj)] = ri;
-                        componentStrength[size_t(ri)] =
-                            std::max(componentStrength[size_t(ri)], componentStrength[size_t(rj)]);
-                    }
-                    const int component = root(i);
-                    componentStrength[size_t(component)] =
-                        std::max(componentStrength[size_t(component)], strength);
                 }
             }
         }
@@ -392,13 +450,15 @@ private:
             QColor target = next[i].baseColor;
             if (counts[size_t(r)] > 1) {
                 const auto &sum = sums[size_t(r)];
-                const QColor average(sum[0] / counts[size_t(r)],
-                                     sum[1] / counts[size_t(r)],
-                                     sum[2] / counts[size_t(r)]);
-                target = mixColor(target, average, componentStrength[size_t(r)] * 0.88f);
+                // Every core in a connected component converges to the same
+                // component-wide color. The per-frame easing makes the blend
+                // visible across the whole mass, not just along each bridge.
+                target = QColor(sum[0] / counts[size_t(r)],
+                                sum[1] / counts[size_t(r)],
+                                sum[2] / counts[size_t(r)]);
             }
             const QColor previous = m_displayColors.value(next[i].title, next[i].baseColor);
-            next[i].color = mixColor(previous, target, 0.10f);
+            next[i].color = mixColor(previous, target, 0.055f);
             m_displayColors.insert(next[i].title, next[i].color);
         }
 
@@ -461,16 +521,16 @@ private:
             for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
                 const Node &a = m_nodes[i];
                 const Node &b = m_nodes[j];
-                const QPointF pa(std::clamp(b.geometry.center().x(), a.geometry.left(), a.geometry.right()),
-                                 std::clamp(b.geometry.center().y(), a.geometry.top(), a.geometry.bottom()));
-                const QPointF pb(std::clamp(a.geometry.center().x(), b.geometry.left(), b.geometry.right()),
-                                 std::clamp(a.geometry.center().y(), b.geometry.top(), b.geometry.bottom()));
-                if (QLineF(pa, pb).length() >= ConnectionRange)
+                const EdgePair edges = closestEdges(a.geometry, b.geometry);
+                const QPointF pa = edges.a;
+                const QPointF pb = edges.b;
+                if (edges.distance >= ConnectionRange)
                     continue;
-                const QRectF bridge(std::min(pa.x(), pb.x()) - 180.0,
-                                    std::min(pa.y(), pb.y()) - 180.0,
-                                    std::abs(pb.x() - pa.x()) + 360.0,
-                                    std::abs(pb.y() - pa.y()) + 360.0);
+                const qreal reach = std::min(a.radius, b.radius) * 0.50 + PixelSize * 2;
+                const QRectF bridge(std::min(pa.x(), pb.x()) - reach,
+                                    std::min(pa.y(), pb.y()) - reach,
+                                    std::abs(pb.x() - pa.x()) + reach * 2,
+                                    std::abs(pb.y() - pa.y()) + reach * 2);
                 bounds = first ? bridge : bounds.united(bridge);
                 first = false;
             }
@@ -514,21 +574,19 @@ private:
             for (qsizetype j = i + 1; j < m_nodes.size(); ++j) {
                 const Node &a = m_nodes[i];
                 const Node &b = m_nodes[j];
-                const QPointF pa(std::clamp(b.geometry.center().x(), a.geometry.left(), a.geometry.right()),
-                                 std::clamp(b.geometry.center().y(), a.geometry.top(), a.geometry.bottom()));
-                const QPointF pb(std::clamp(a.geometry.center().x(), b.geometry.left(), b.geometry.right()),
-                                 std::clamp(a.geometry.center().y(), b.geometry.top(), b.geometry.bottom()));
+                const EdgePair edges = closestEdges(a.geometry, b.geometry);
+                const QPointF pa = edges.a;
+                const QPointF pb = edges.b;
                 const float dx = float(pb.x() - pa.x());
                 const float dy = float(pb.y() - pa.y());
                 const float spanSquared = dx * dx + dy * dy;
-                if (spanSquared < 1.0f)
+                if (spanSquared < 1.0f || edges.distance >= ConnectionRange)
                     continue;
-                const float span = std::sqrt(spanSquared);
-                if (span >= ConnectionRange)
-                    continue;
-                QRegion visible(QRectF(std::min(pa.x(), pb.x()) - 180.0,
-                                       std::min(pa.y(), pb.y()) - 180.0,
-                                       std::abs(dx) + 360.0, std::abs(dy) + 360.0).toAlignedRect());
+                const float span = edges.distance;
+                const qreal reach = std::min(a.radius, b.radius) * 0.50 + PixelSize * 2;
+                QRegion visible(QRectF(std::min(pa.x(), pb.x()) - reach,
+                                       std::min(pa.y(), pb.y()) - reach,
+                                       std::abs(dx) + reach * 2, std::abs(dy) + reach * 2).toAlignedRect());
                 const auto stacking = effects->stackingOrder();
                 const int lowerIndex = std::min(a.stackingIndex, b.stackingIndex);
                 for (int wi = lowerIndex + 1; wi < stacking.size(); ++wi) {
@@ -550,40 +608,61 @@ private:
 
         const int width = image.width();
         const int height = image.height();
+        struct Accumulation { float total = 0.0f, red = 0.0f, green = 0.0f, blue = 0.0f; };
+        std::vector<Accumulation> accum(size_t(width) * size_t(height));
 
-        for (int y = 0; y < height; ++y) {
-            auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
-            const float py = float(renderRect.y() + (y + 0.5) * PixelSize);
+        auto pixelRange = [&](qreal left, qreal top, qreal right, qreal bottom) {
+            const int x0 = std::clamp(int(std::floor((left - renderRect.x()) / PixelSize)), 0, width - 1);
+            const int y0 = std::clamp(int(std::floor((top - renderRect.y()) / PixelSize)), 0, height - 1);
+            const int x1 = std::clamp(int(std::ceil((right - renderRect.x()) / PixelSize)), 0, width - 1);
+            const int y1 = std::clamp(int(std::ceil((bottom - renderRect.y()) / PixelSize)), 0, height - 1);
+            return std::array<int, 4>{x0, y0, x1, y1};
+        };
 
-            for (int x = 0; x < width; ++x) {
-                const float px = float(renderRect.x() + (x + 0.5) * PixelSize);
-                float total = 0.0f;
-                float red = 0.0f, green = 0.0f, blue = 0.0f;
-
-                for (qsizetype ni = 0; ni < m_nodes.size(); ++ni) {
-                    const Node &node = m_nodes[ni];
-                    const float reach = float(node.radius * 1.55);
-                    if (std::abs(px - float(node.center.x())) > reach ||
-                        std::abs(py - float(node.center.y())) > reach ||
-                        !node.visibleRegion.contains(QPoint(int(px), int(py))))
+        // Rasterize each core only inside its own local bounds. The old renderer
+        // tested every core and all of its drops for every pixel in the union of
+        // every window; this scales badly as windows are spread across a screen.
+        for (qsizetype ni = 0; ni < m_nodes.size(); ++ni) {
+            const Node &node = m_nodes[ni];
+            const float reach = float(node.radius * 1.55);
+            const auto range = pixelRange(node.center.x() - reach, node.center.y() - reach,
+                                          node.center.x() + reach, node.center.y() + reach);
+            for (int y = range[1]; y <= range[3]; ++y) {
+                const float py = float(renderRect.y() + (y + 0.5) * PixelSize);
+                for (int x = range[0]; x <= range[2]; ++x) {
+                    const float px = float(renderRect.x() + (x + 0.5) * PixelSize);
+                    if (!node.visibleRegion.contains(QPoint(int(px), int(py))))
                         continue;
-
+                    Accumulation &pixel = accum[size_t(y) * size_t(width) + size_t(x)];
                     for (const AtomLava::Drop &drop : nodeDrops[size_t(ni)]) {
                         const float dx = px - drop.x;
                         const float dy = py - drop.y;
                         const float value = potential(drop.r, dx * dx + dy * dy);
-                        total += value;
-                        red += float(node.color.redF()) * value;
-                        green += float(node.color.greenF()) * value;
-                        blue += float(node.color.blueF()) * value;
+                        pixel.total += value;
+                        pixel.red += float(node.color.redF()) * value;
+                        pixel.green += float(node.color.greenF()) * value;
+                        pixel.blue += float(node.color.blueF()) * value;
                     }
                 }
+            }
+        }
 
-                for (const Bridge &bridge : bridges) {
+        // Bridges are rasterized only in a thin corridor around their segment.
+        for (const Bridge &bridge : bridges) {
+            const Node &a = m_nodes[bridge.a];
+            const Node &b = m_nodes[bridge.b];
+            const float reach = bridge.radius * 0.50f + PixelSize * 2;
+            const auto range = pixelRange(
+                std::min(bridge.startX, bridge.startX + bridge.dx) - reach,
+                std::min(bridge.startY, bridge.startY + bridge.dy) - reach,
+                std::max(bridge.startX, bridge.startX + bridge.dx) + reach,
+                std::max(bridge.startY, bridge.startY + bridge.dy) + reach);
+            for (int y = range[1]; y <= range[3]; ++y) {
+                const float py = float(renderRect.y() + (y + 0.5) * PixelSize);
+                for (int x = range[0]; x <= range[2]; ++x) {
+                    const float px = float(renderRect.x() + (x + 0.5) * PixelSize);
                     if (!bridge.visibleRegion.contains(QPoint(int(px), int(py))))
                         continue;
-                    const Node &a = m_nodes[bridge.a];
-                    const Node &b = m_nodes[bridge.b];
                     const float t = clamp01(((px - bridge.startX) * bridge.dx +
                                              (py - bridge.startY) * bridge.dy) /
                                             bridge.spanSquared);
@@ -594,20 +673,29 @@ private:
                     const float neck = bridge.radius * (0.18f + 0.23f * bridge.strength) *
                                        (0.72f + 0.28f * std::abs(2.0f * t - 1.0f));
                     const float value = potential(neck, perpX * perpX + perpY * perpY + neck * neck * 0.08f);
-                    total += value;
+                    Accumulation &pixel = accum[size_t(y) * size_t(width) + size_t(x)];
                     const QColor color = mixColor(a.color, b.color, t);
-                    red += float(color.redF()) * value;
-                    green += float(color.greenF()) * value;
-                    blue += float(color.blueF()) * value;
+                    pixel.total += value;
+                    pixel.red += float(color.redF()) * value;
+                    pixel.green += float(color.greenF()) * value;
+                    pixel.blue += float(color.blueF()) * value;
                 }
+            }
+        }
 
+        // Resolve the accumulated field once, keeping the same liquid shading.
+        for (int y = 0; y < height; ++y) {
+            auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < width; ++x) {
+                const Accumulation &pixel = accum[size_t(y) * size_t(width) + size_t(x)];
+                const float total = pixel.total;
                 if (total < FieldCutoff)
                     continue;
 
                 const float inv = 1.0f / std::max(total, 0.001f);
-                const float mixedR = red * inv;
-                const float mixedG = green * inv;
-                const float mixedB = blue * inv;
+                const float mixedR = pixel.red * inv;
+                const float mixedG = pixel.green * inv;
+                const float mixedB = pixel.blue * inv;
                 const float luminance = 0.2126f * mixedR + 0.7152f * mixedG + 0.0722f * mixedB;
                 const float tintR = (luminance + (mixedR - luminance) * 0.84f) * 0.92f;
                 const float tintG = (luminance + (mixedG - luminance) * 0.84f) * 0.92f;
@@ -619,7 +707,6 @@ private:
                 line[x] = qRgba(r, g, b, 255);
             }
         }
-    }
 
     QString m_runtimePath;
     QSet<QString> m_tokens;
